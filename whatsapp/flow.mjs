@@ -48,9 +48,10 @@ export function reply(state, m) {
   const lang = si ? 'si' : 'en'
   const say = (stage, en, sl, extra = {}) => ({ stage, lang, text: si ? sl : en, ...extra })
 
-  // Never interrupt once order confirmed; if in manual mode, still let explicit Order/Delivery buttons work
+  // Never interrupt once order confirmed; if in manual mode, still let explicit Order/Delivery buttons or fresh greetings re-open
   if (state?.stage === 'order') return
-  if (state?.stage === 'manual' && !['order', 'delivery'].includes(btnId)) return
+  const isRestart = /^(hi|hello|hey|bridal|බ්‍රයිඩල්|menu|details|start)/i.test(body)
+  if (state?.stage === 'manual' && !['order', 'delivery'].includes(btnId) && !isRestart) return
 
   // Explicit opt-out
   if (/^(stop|unsubscribe|නවත්වන්න)$/i.test(body)) return { stage: 'manual', lang }

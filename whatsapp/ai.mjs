@@ -40,6 +40,12 @@ export function matchLocalFaq(question, lang) {
       : '✨ 100% natural herbal care that gently brightens and gives a smooth glass-skin glow (no harsh chemicals).\n\n🌸 Simple daily routine:\n☀️ Morning: Rice Water Face Wash → Rose Face Toner → Butterfly Pea Gel\n🌙 Night: Face Wash → Rose Toner → 2–3 drops Kumkumadi Serum → Pinky Face Cream\n\n⏳ You start feeling softer, brighter skin within 3 days ✨ When is your wedding date (or are you ordering for daily glow)? 💍'
   }
 
+  if (/koheda|kohe|thiyenne|toyenne|tiyenne|location|address|shop|store|place|කොහෙද|තියෙන්නේ|ලිපිනය/i.test(q)) {
+    return si
+      ? 'අපගේ ආයතනය AM Soul Mate (Pvt) Ltd — අඩ්ඩාලච්චේන (Addalachenai), ශ්‍රී ලංකාවේ පිහිටා ඇත 🇱🇰 නමුත් දිවයින පුරා ඕනෑම ප්‍රදේශයකට වැඩ කරන දින 1–3 කින් නොමිලේ Cash on Delivery ගෙන්වා ගත හැක 🚚'
+      : 'AM Soul Mate (Pvt) Ltd is based in Addalachenai, Sri Lanka 🇱🇰 We offer FREE islandwide Cash on Delivery (1–3 working days) right to your doorstep anywhere in Sri Lanka 🚚'
+  }
+
   if (/meka\s*hoda|hodaida|hodada|good|worth|trust|real|original|විශ්වාස|හොඳද/i.test(q)) {
     return si
       ? 'ඔව් dear! 💕 AM Soul Mate (Pvt) Ltd — ශ්‍රී ලංකාව පුරා දිනපතා පාරිභෝගිකයන්ගේ විශ්වාසය දිනාගත් 100% දේශීය හර්බල් බියුටි නිෂ්පාදන 🌿 දවස් 3න් සමේ සිනිඳු බව සහ පැහැපත් වෙනසක් දැනෙන්න පටන් ගන්නවා. භාණ්ඩ අතට ලැබුණු පසු මුදල් ගෙවිය හැක (COD)!'
@@ -83,26 +89,33 @@ export async function answerClientQuestion(question, lang, apiKey = process.env.
     `CUSTOMER QUESTION: ${question}`
   ].join('\n')
 
-  try {
-    const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash'
-    const resp = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: { temperature: 0.3, maxOutputTokens: 220 }
-        }),
-        signal: AbortSignal.timeout(7000)
+  const models = [process.env.GEMINI_MODEL || 'gemini-2.5-flash', 'gemini-2.0-flash']
+  for (const model of models) {
+    try {
+      const resp = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: { temperature: 0.3, maxOutputTokens: 350 }
+          }),
+          signal: AbortSignal.timeout(9000)
+        }
+      )
+      if (!resp.ok) {
+        console.error(`Gemini ${model} HTTP ${resp.status}`)
+        continue
       }
-    )
-    if (!resp.ok) return null
-    const data = await resp.json()
-    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim()
-    if (!text || /^HANDOFF\b/i.test(text)) return null
-    return text
-  } catch {
-    return null
+      const data = await resp.json()
+      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim()
+      if (!text) continue
+      if (/^HANDOFF\b/i.test(text)) return null
+      return text
+    } catch (err) {
+      console.error(`Gemini ${model} error:`, err?.message || 'unknown')
+    }
   }
+  return null
 }

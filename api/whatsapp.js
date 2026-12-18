@@ -76,18 +76,19 @@ async function processMessage(m, echo, env) {
   if (!result) return
   memSeen.set(m.id, now)
 
-  // Smart FAQ / optional Gemini AI Q&A with clean human fallback
+  // Smart FAQ / optional Gemini AI Q&A — keep chat active in 'details' so follow-up messages are never silenced!
   if (result.needsAI) {
     const answer = await answerClientQuestion(result.question, result.lang, env.GEMINI_API_KEY)
     if (answer) {
       result = { stage: result.stage, lang: result.lang, text: answer, buttons: result.buttons }
     } else {
       result = {
-        stage: 'manual',
+        stage: 'details',
         lang: result.lang,
         text: result.lang === 'si'
-          ? 'අපේ කණ්ඩායම ඉක්මනින්ම ඔබට මෙහිදී පිළිතුරු දෙයි 💕'
-          : 'Our beauty team will take it from here and reply to you shortly 💕'
+          ? 'අපේ කණ්ඩායම ඉක්මනින්ම ඔබට පිළිතුරු දෙයි 💕 ඒ අතරතුර බ්‍රයිඩල් පැක් (රු. 9,799 • නොමිලේ COD) ඇණවුම් කිරීමට පහත බොත්තම ඔබන්න!'
+          : 'Our beauty team will reply to that shortly 💕 Meanwhile, tap below if you’d like to order the Bridal Pack (Rs. 9,799 • Free COD)!',
+        buttons: result.buttons
       }
     }
   }
