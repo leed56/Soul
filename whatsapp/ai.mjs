@@ -22,7 +22,7 @@ export function matchLocalFaq(question, lang) {
   const q = (question || '').toLowerCase()
   const si = lang === 'si'
 
-  if (/oily|dry|sensitive|acne|pimple|skin type|තෙල්|වියළි|සංවේදී|කුරුලෑ|සමට|හොඳද|hodada|hodaida/i.test(q)) {
+  if (/oily|dry|sensitive|acne|pimple|skin type|තෙල්|වියළි|සංවේදී|කුරුලෑ|සමට/i.test(q)) {
     return si
       ? 'මෙය 100% ස්වාභාවික හර්බල් අමුද්‍රව්‍ය වලින් සාදා ඇති නිසා සාමාන්‍ය, වියළි සහ තෙල් සහිත සමට සුදුසුයි 🌿 ඉතා සංවේදී සමක් නම් පළමුව සුළු ප්‍රමාණයක් අත්හදා බලන්න. රු. 9,799 පැක් එක ඇණවුම් කරන්න පහත බොත්තම ඔබන්න.'
       : 'Our Bridal Pack is made with 100% natural herbal ingredients (no harsh bleaching chemicals), suitable for normal, dry, and oily skin 🌿 For very sensitive skin, we recommend a quick patch test first. Tap below if you’d like to order (Rs. 9,799, Free COD).'
@@ -34,10 +34,16 @@ export function matchLocalFaq(question, lang) {
       : 'All 5 products are 100% natural herbal & Ayurvedic formulas handcrafted in Sri Lanka — free from harsh bleaching chemicals and parabens 🌿'
   }
 
-  if (/how to use|use|routine|apply|morning|night|komada|us knne|mk wenne|kochchra|klekin|up wenawada|පාවිච්චි|භාවිත|ගාන්නේ|කොහොමද|use karanne|wedding/i.test(q)) {
+  if (/how to use|use\s*k|routine|apply|morning|night|komada|kohmad|us knne|mk wenne|kochchra|klekin|up wenawada|පාවිච්චි|භාවිත|ගාන්නේ|කොහොමද|wedding/i.test(q)) {
     return si
       ? '✨ 100% ස්වාභාවික හර්බල් නිසා සම වියළෙන්නේ නැතුව, අඳුරු ලප අඩු කරලා natural glow එකක් දෙනවා.\n\n🌸 පාවිච්චි කරන විදිහ:\n☀️ උදේට: Rice Water Face Wash → Rose Face Toner → Butterfly Pea Gel\n🌙 රෑට: Face Wash → Rose Toner → Kumkumadi Serum (බින්දු 2–3) → Pinky Face Cream\n\n⏳ දවස් 3න් සමේ සිනිඳු බව සහ පැහැපත් වෙනසක් දැනෙන්න පටන් ගන්නවා ✨ ඔයාගේ Wedding එක කවදද තියෙන්නේ dear? 💍'
       : '✨ 100% natural herbal care that gently brightens and gives a smooth glass-skin glow (no harsh chemicals).\n\n🌸 Simple daily routine:\n☀️ Morning: Rice Water Face Wash → Rose Face Toner → Butterfly Pea Gel\n🌙 Night: Face Wash → Rose Toner → 2–3 drops Kumkumadi Serum → Pinky Face Cream\n\n⏳ You start feeling softer, brighter skin within 3 days ✨ When is your wedding date (or are you ordering for daily glow)? 💍'
+  }
+
+  if (/meka\s*hoda|hodaida|hodada|good|worth|trust|real|original|විශ්වාස|හොඳද/i.test(q)) {
+    return si
+      ? 'ඔව් dear! 💕 AM Soul Mate (Pvt) Ltd — ශ්‍රී ලංකාව පුරා දිනපතා පාරිභෝගිකයන්ගේ විශ්වාසය දිනාගත් 100% දේශීය හර්බල් බියුටි නිෂ්පාදන 🌿 දවස් 3න් සමේ සිනිඳු බව සහ පැහැපත් වෙනසක් දැනෙන්න පටන් ගන්නවා. භාණ්ඩ අතට ලැබුණු පසු මුදල් ගෙවිය හැක (COD)!'
+      : 'Yes dear! 💕 AM Soul Mate (Pvt) Ltd is trusted by brides across Sri Lanka — 100% natural Sri Lankan herbal skincare with zero harsh chemicals 🌿 Softness & glow start in 3 days, and you only pay Cash on Delivery (Rs. 9,799) when it arrives!'
   }
 
   if (/how long|days|kandy|galle|colombo|gampaha|jaffna|kurunegala|delivery|දවස්|කීයක්|ඩිලිවරි|එන්න/i.test(q)) {

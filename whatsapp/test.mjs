@@ -6,11 +6,23 @@ import { matchLocalFaq, answerClientQuestion } from './ai.mjs'
 const msg = body => ({ text: { body } })
 const btn = (id, title = '') => ({ interactive: { type: 'button_reply', button_reply: { id, title } } })
 
-test('ignores unrelated non-Bridal chats and greets on direct bot line', () => {
-  assert.equal(reply(null, msg('random spam text')), undefined)
-  const greet = reply(null, msg('hi'))
+test('handles direct greetings and messy Singlish questions on dedicated bot line', async () => {
+  const greet = reply(null, msg('kohmd?'))
   assert.equal(greet.stage, 'details')
+  assert.equal(greet.lang, 'si')
   assert.equal(greet.buttons.length, 3)
+
+  const q1 = reply(null, msg('meka hodaida'))
+  assert.equal(q1.needsAI, true)
+  assert.equal(q1.lang, 'si')
+  const a1 = await answerClientQuestion(q1.question, q1.lang, '')
+  assert.ok(a1 && a1.includes('AM Soul Mate'))
+
+  const q2 = reply(null, msg('kohmad use karann e'))
+  assert.equal(q2.needsAI, true)
+  assert.equal(q2.lang, 'si')
+  const a2 = await answerClientQuestion(q2.question, q2.lang, '')
+  assert.ok(a2 && a2.includes('දවස් 3න්'))
 })
 
 test('4-step English and Sinhala ad closing flows with interactive buttons', () => {

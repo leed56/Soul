@@ -42,16 +42,15 @@ export function extractInput(m) {
 export function reply(state, m) {
   const { btnId, body } = extractInput(m)
   const ad = ads.get(m?.referral?.source_id)
-  const si = /[\u0d80-\u0dff]/u.test(body) || (ad ?? state?.lang) === 'si'
+  // Detect Sinhala script OR common Singlish words so Singlish buyers get warm Sinhala replies
+  const singlish = /\b(koh?ma?da?|kohmd|meka|hodaida|hodada|hoda|kiyada|keeyada|gana|ganna|oni|one|wistara|wisthara|pawichchi|use\s*karan|dawas|sathi|muna|sama|wenne|puluvanda|puluwanda|lankawa|ewanna)\b/i.test(body)
+  const si = /[\u0d80-\u0dff]/u.test(body) || singlish || (ad ?? state?.lang) === 'si'
   const lang = si ? 'si' : 'en'
   const say = (stage, en, sl, extra = {}) => ({ stage, lang, text: si ? sl : en, ...extra })
 
-  // Never interrupt once handed off to human or order confirmed — unless user explicitly taps Order/Delivery button
+  // Never interrupt once order confirmed; if in manual mode, still let explicit Order/Delivery buttons work
   if (state?.stage === 'order') return
   if (state?.stage === 'manual' && !['order', 'delivery'].includes(btnId)) return
-
-  // Ignore unrelated chats unless they came from a Bridal ad, mention Bridal Pack, or greet on the dedicated bot line
-  if (!state && !ad && !/bridal|බ්‍රයිඩල්|^(hi|hello|hey|kohamda|kohomada|kohmada|ආයුබෝවන්|හෙලෝ)\b/i.test(body)) return
 
   // Explicit opt-out
   if (/^(stop|unsubscribe|නවත්වන්න)$/i.test(body)) return { stage: 'manual', lang }
@@ -103,9 +102,11 @@ export function reply(state, m) {
     )
   }
 
-  // Entry from Ad or explicit details/price request -> Step 1
-  if (!state && !btnId) return offer
-  if (ad || /^(details|price|menu|විස්තර|මිල)$/i.test(body)) return offer
+  // Entry from Ad, simple greeting, or explicit details/price request -> Step 1 Offer
+  const isGreeting = /^(hi|hello|hey|good\s*(morning|afternoon|evening)|koh?ma?da?|kohmd|ආයුබෝවන්|හෙලෝ)[?!.\s]*$/i.test(body)
+  if (ad || isGreeting || /^(bridal\s*pack|බ්‍රයිඩල්\s*පැක්|details|price|menu|විස්තර|මිල|kiyada|keeyada|gana\s*kiyada)[?!.\s]*$/i.test(body)) {
+    return offer
+  }
 
   // Step 2a: Delivery & COD Reassurance
   if (
@@ -120,12 +121,12 @@ export function reply(state, m) {
     )
   }
 
-  // Step 2b: Any other customer question while in 'details' -> Smart Q&A (FAQ / AI) with human fallback
+  // Step 2b: ANY other customer message/question (even on first message!) -> Smart FAQ / Gemini AI with clickable buttons
   return {
     stage: 'details',
     lang,
     needsAI: true,
     question: body,
-    buttons: getButtons(lang, 'order_only')
+    buttons: getButtons(lang, 'full')
   }
 }
