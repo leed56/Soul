@@ -42,10 +42,18 @@ export function extractInput(m) {
 export function reply(state, m) {
   const { btnId, body } = extractInput(m)
   const ad = ads.get(m?.referral?.source_id)
-  // Detect Sinhala script OR common Singlish words so Singlish buyers get warm Sinhala replies & Sinhala buttons
+  // Detect Sinhala/Singlish, Tamil/Tanglish, or clean English dynamically per message
+  const hasSinhala = /[\u0d80-\u0dff]/u.test(body)
+  const hasTamil = /[\u0b80-\u0bff]/u.test(body)
   const singlish = /\b(koh?ma?da?|kohmd|koheda|thiyenne|toyenne|tiyenne|meka|hodaida|hodada|hoda|sudu|kalui|lapa|kurula|kiyada|keeyada|gana|ganna|oni|one|wistara|wisthara|pawichchi|use\s*karan|dawas|sathi|muna|sama|wenne|wenawada|wenawa|mage|mata|oya|eka|thiyenawa|nadda|puluvanda|puluwanda|lankawa|ewanna|denna|karanna|akka|nangi)\b/i.test(body)
-  const si = /[\u0d80-\u0dff]/u.test(body) || singlish || (ad ?? state?.lang) === 'si'
-  const lang = si ? 'si' : 'en'
+  const isClearEnglish = /^[a-z0-9\s.,?!'"-]+$/i.test(body) && !singlish && /[a-z]{2,}/i.test(body)
+
+  let lang = state?.lang || ad || 'en'
+  if (hasSinhala || singlish) lang = 'si'
+  else if (ad) lang = ad
+  else if (hasTamil) lang = 'en' // handled cleanly by Gemini AI in Tamil if needed
+  else if (isClearEnglish) lang = 'en'
+  const si = lang === 'si'
   const say = (stage, en, sl, extra = {}) => ({ stage, lang, text: si ? sl : en, ...extra })
 
   // Never interrupt once order confirmed; if in manual mode, still let explicit Order/Delivery buttons or fresh greetings re-open
@@ -104,7 +112,7 @@ export function reply(state, m) {
   }
 
   // Entry from Ad, simple greeting, or explicit details/price request -> Step 1 Offer
-  const isGreeting = /^(hi|hello|hey|good\s*(morning|afternoon|evening)|koh?ma?da?|kohmd|ආයුබෝවන්|හෙලෝ)[?!.\s]*$/i.test(body)
+  const isGreeting = /^(hi|hello|hey|hi\s+how\s+are\s+you|how\s+are\s+you|good\s*(morning|afternoon|evening)|koh?ma?da?|kohmd|ආයුබෝවන්|හෙලෝ)[?!.\s]*$/i.test(body)
   if (ad || isGreeting || /^(bridal\s*pack|බ්‍රයිඩල්\s*පැක්|details|price|menu|විස්තර|මිල|kiyada|keeyada|gana\s*kiyada)[?!.\s]*$/i.test(body)) {
     return offer
   }

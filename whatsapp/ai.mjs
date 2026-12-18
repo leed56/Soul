@@ -91,12 +91,12 @@ export async function answerClientQuestion(question, lang, apiKey = process.env.
   ].join('\n')
 
   const models = [
-    { name: process.env.GEMINI_MODEL || 'gemini-2.5-flash', thinkingOff: true },
-    { name: 'gemini-2.0-flash', thinkingOff: false }
+    { name: process.env.GEMINI_MODEL || 'gemini-2.0-flash', thinkingOff: false },
+    { name: 'gemini-2.5-flash', thinkingOff: true }
   ]
   for (const { name: model, thinkingOff } of models) {
     try {
-      const generationConfig = { temperature: 0.35, maxOutputTokens: 500 }
+      const generationConfig = { temperature: 0.35, maxOutputTokens: 1024 }
       if (thinkingOff) generationConfig.thinkingConfig = { thinkingBudget: 0 }
       const resp = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
@@ -116,7 +116,7 @@ export async function answerClientQuestion(question, lang, apiKey = process.env.
       }
       const data = await resp.json()
       const text = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim()
-      if (!text) continue
+      if (!text || text.length < 15) continue
       if (/^HANDOFF\b/i.test(text)) return null
       return text
     } catch (err) {
