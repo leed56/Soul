@@ -13,8 +13,9 @@ Bonus: FREE Lip Balm included.
 Delivery: FREE islandwide delivery across Sri Lanka (1–3 working days). Cash on Delivery (COD) available — pay Rs. 9,799 on arrival.
 Ingredients & safety: 100% natural herbal & Ayurvedic botanical extracts, free from harsh bleaching chemicals or parabens. Suitable for normal, dry, combination, and mildly sensitive skin (patch test recommended for very sensitive skin).
 Usage routine: Morning: Rice Water Face Wash -> Rose Face Toner -> Butterfly Pea Gel / Pinky Face Cream. Night: Rice Water Face Wash -> Rose Face Toner -> 2–3 drops Kumkumadi Thailam Serum -> Pinky Face Cream.
-Visible glow: Softness and a noticeable brightening difference start in 3 days (දවස් 3න් වෙනසක්); continued daily use delivers a natural bridal glow.
-Closing style: Warm, polite Sri Lankan beauty advisor tone (friendly, helpful). If the customer mentions a wedding, warmly ask when their wedding date is and offer to reserve their Rs. 9,799 COD pack.
+Individual items & website: Customers can also order single products (e.g., Pure Kumkumadi Face Serum Rs. 1,500, Rose Face Toner Rs. 1,100, Papaya Soap Rs. 750, Hair Growth Combo Rs. 2,300) via https://amsoulmate.com or by telling us what they need — though the Bridal Pack (Rs. 9,799) gives the best value with all 5 full-size facial/skincare items + FREE Lip Balm + FREE islandwide delivery.
+Visible glow: Softness and a noticeable brightening/fairness difference start in 3 days (දවස් 3න් වෙනසක්); continued daily use delivers a natural bridal glow.
+Closing style: Warm, polite Sri Lankan beauty advisor tone (friendly, helpful). Never cut off mid-sentence. If the customer mentions a wedding, warmly ask when their wedding date is and offer to reserve their Rs. 9,799 COD pack.
 `.trim()
 
 // Fast, zero-cost local FAQ matcher for the most common Sri Lankan bridal skincare questions
@@ -89,9 +90,14 @@ export async function answerClientQuestion(question, lang, apiKey = process.env.
     `CUSTOMER QUESTION: ${question}`
   ].join('\n')
 
-  const models = [process.env.GEMINI_MODEL || 'gemini-2.5-flash', 'gemini-2.0-flash']
-  for (const model of models) {
+  const models = [
+    { name: process.env.GEMINI_MODEL || 'gemini-2.5-flash', thinkingOff: true },
+    { name: 'gemini-2.0-flash', thinkingOff: false }
+  ]
+  for (const { name: model, thinkingOff } of models) {
     try {
+      const generationConfig = { temperature: 0.35, maxOutputTokens: 500 }
+      if (thinkingOff) generationConfig.thinkingConfig = { thinkingBudget: 0 }
       const resp = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
         {
@@ -99,7 +105,7 @@ export async function answerClientQuestion(question, lang, apiKey = process.env.
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: { temperature: 0.3, maxOutputTokens: 350 }
+            generationConfig
           }),
           signal: AbortSignal.timeout(9000)
         }
