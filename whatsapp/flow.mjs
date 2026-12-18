@@ -42,8 +42,8 @@ export function extractInput(m) {
 export function reply(state, m) {
   const { btnId, body } = extractInput(m)
   const ad = ads.get(m?.referral?.source_id)
-  // Detect Sinhala script OR common Singlish words so Singlish buyers get warm Sinhala replies
-  const singlish = /\b(koh?ma?da?|kohmd|meka|hodaida|hodada|hoda|kiyada|keeyada|gana|ganna|oni|one|wistara|wisthara|pawichchi|use\s*karan|dawas|sathi|muna|sama|wenne|puluvanda|puluwanda|lankawa|ewanna)\b/i.test(body)
+  // Detect Sinhala script OR common Singlish words so Singlish buyers get warm Sinhala replies & Sinhala buttons
+  const singlish = /\b(koh?ma?da?|kohmd|koheda|thiyenne|toyenne|tiyenne|meka|hodaida|hodada|hoda|sudu|kalui|lapa|kurula|kiyada|keeyada|gana|ganna|oni|one|wistara|wisthara|pawichchi|use\s*karan|dawas|sathi|muna|sama|wenne|wenawada|wenawa|mage|mata|oya|eka|thiyenawa|nadda|puluvanda|puluwanda|lankawa|ewanna|denna|karanna|akka|nangi)\b/i.test(body)
   const si = /[\u0d80-\u0dff]/u.test(body) || singlish || (ad ?? state?.lang) === 'si'
   const lang = si ? 'si' : 'en'
   const say = (stage, en, sl, extra = {}) => ({ stage, lang, text: si ? sl : en, ...extra })

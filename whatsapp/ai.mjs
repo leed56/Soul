@@ -76,7 +76,7 @@ export async function answerClientQuestion(question, lang, apiKey = process.env.
 
   const langHint = lang === 'si'
     ? 'Reply in warm, friendly spoken Sinhala using Sinhala letters (even if the customer wrote in Singlish with typos). Keep it concise and helpful.'
-    : 'Reply in warm, concise English (friendly Sri Lankan beauty brand tone). Keep it under 4 short lines.'
+    : 'Auto-detect language: if the customer wrote ANY Sinhala or Singlish (romanized Sinhala like "sudu", "wenawada", "mata", "lapa", "koheda"), reply in warm, friendly spoken Sinhala using Sinhala letters. Otherwise reply in warm, concise English (under 4 short lines).'
 
   const prompt = [
     'You are the WhatsApp beauty advisor for AM Soul Mate in Sri Lanka.',
