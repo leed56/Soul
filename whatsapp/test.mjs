@@ -1,0 +1,83 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { reply } from './flow.mjs'
+import { matchLocalFaq, answerClientQuestion } from './ai.mjs'
+
+const msg = body => ({ text: { body } })
+const btn = (id, title = '') => ({ interactive: { type: 'button_reply', button_reply: { id, title } } })
+
+test('ignores unrelated non-Bridal chats', () => {
+  assert.equal(reply(null, msg('hello')), undefined)
+  assert.equal(reply(null, msg('good morning')), undefined)
+})
+
+test('4-step English and Sinhala ad closing flows with interactive buttons', () => {
+  for (const [id, lang] of [['120251006492950585', 'si'], ['120251006492840585', 'en']]) {
+    // Step 1: Ad click -> Offer + 3 interactive buttons (each <= 20 chars)
+    const first = reply(null, { ...msg('Hi'), referral: { source_id: id } })
+    assert.equal(first.lang, lang)
+    assert.equal(first.stage, 'details')
+    assert.match(first.text, /9,799/)
+    assert.equal(first.buttons.length, 3)
+    for (const b of first.buttons) assert.ok(b.title.length <= 20, `Button too long: ${b.title}`)
+
+    // Step 2a: Delivery & COD via text '2' and interactive button
+    assert.equal(reply(first, msg('2')).stage, 'details')
+    const delBtn = reply(first, btn('delivery', 'Delivery'))
+    assert.equal(delBtn.stage, 'details')
+    assert.equal(delBtn.buttons.length, 2)
+
+    // Step 2b: Human handoff via '3' and interactive button
+    assert.equal(reply(first, msg('3')).stage, 'manual')
+    assert.equal(reply(first, btn('human', 'Team')).stage, 'manual')
+
+    // Opt-out
+    assert.equal(reply(first, msg('stop')).text, undefined)
+
+    // Step 3: Order intent via '1' and interactive button
+    const addressFromText = reply(first, msg('1'))
+    assert.equal(addressFromText.stage, 'address')
+    const addressFromBtn = reply(first, btn('order', 'Order Now'))
+    assert.equal(addressFromBtn.stage, 'address')
+
+    // Question during address step routes to Q&A instead of saving bad order
+    const midQuestion = reply(addressFromBtn, msg('Is it safe for oily skin?'))
+    assert.equal(midQuestion.stage, 'address')
+    assert.equal(midQuestion.needsAI, true)
+
+    // Step 4: Valid address -> confirmed order + silence thereafter
+    const order = reply(addressFromBtn, msg('Nimali Perera, 42 Galle Road, Colombo 03'))
+    assert.equal(order.stage, 'order')
+    assert.equal(order.orderDetails, 'Nimali Perera, 42 Galle Road, Colombo 03')
+    assert.equal(reply(order, msg('1')), undefined)
+    assert.equal(reply(order, msg('thanks')), undefined)
+  }
+})
+
+test('built-in FAQ answers common Sinhala, Singlish, and English questions without API key', async () => {
+  // Skin type (Singlish & English)
+  const q1 = await answerClientQuestion('Oily skin walata hodada?', 'si', '')
+  assert.ok(q1 && q1.includes('100%'))
+
+  const q2 = await answerClientQuestion('Is it safe for sensitive skin?', 'en', '')
+  assert.ok(q2 && /patch test/i.test(q2))
+
+  // Real Singlish bride message with typos ("Komada us knne mk wenne kochchra klekin up wenawada skin eka")
+  const qReal = await answerClientQuestion('Komada us knne mk wenne kochchra klekin up wenawada skin eka', 'si', '')
+  assert.ok(qReal && qReal.includes('දවස් 3න්') && qReal.includes('Wedding'))
+
+  // How to use (Sinhala & English)
+  const q3 = matchLocalFaq('පාවිච්චි කරන්නේ කොහොමද?', 'si')
+  assert.ok(q3 && q3.includes('Kumkumadi') && q3.includes('දවස් 3න්'))
+
+  const q4 = matchLocalFaq('How to use the bridal pack?', 'en')
+  assert.ok(q4 && q4.includes('Morning:') && q4.includes('3 days'))
+
+  // Delivery days
+  const q5 = matchLocalFaq('Kandy walata dawas keeyak yanawada?', 'si')
+  assert.ok(q5 && q5.includes('1–3'))
+
+  // Out-of-scope question returns null (triggers clean human handoff)
+  const unknown = await answerClientQuestion('Can I become a wholesale distributor?', 'en', '')
+  assert.equal(unknown, null)
+})

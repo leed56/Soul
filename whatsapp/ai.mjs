@@ -1,0 +1,102 @@
+// AM Soul Mate — Bridal Pack Q&A helper (built-in instant FAQ + optional Gemini API)
+
+const BRIDAL_FACTS = `
+Brand: AM Soul Mate (Pvt) Ltd, handcrafted in Addalachenai, Sri Lanka.
+Product: Bridal Pack (බ්‍රයිඩල් පැක්) — Rs. 9,799 total.
+Includes 5 full-size 100% natural herbal skincare products:
+1. Rice Water Face Wash (gentle brightening cleanser)
+2. Rose Face Toner (soothing hydration & glass-skin glow)
+3. Kumkumadi Thailam Serum (saffron & Ayurvedic glow serum)
+4. Butterfly Pea Gel (calming botanical hydration gel)
+5. Pinky Face Cream (nourishing glow cream)
+Bonus: FREE Lip Balm included.
+Delivery: FREE islandwide delivery across Sri Lanka (1–3 working days). Cash on Delivery (COD) available — pay Rs. 9,799 on arrival.
+Ingredients & safety: 100% natural herbal & Ayurvedic botanical extracts, free from harsh bleaching chemicals or parabens. Suitable for normal, dry, combination, and mildly sensitive skin (patch test recommended for very sensitive skin).
+Usage routine: Morning: Rice Water Face Wash -> Rose Face Toner -> Butterfly Pea Gel / Pinky Face Cream. Night: Rice Water Face Wash -> Rose Face Toner -> 2–3 drops Kumkumadi Thailam Serum -> Pinky Face Cream.
+Visible glow: Softness and a noticeable brightening difference start in 3 days (දවස් 3න් වෙනසක්); continued daily use delivers a natural bridal glow.
+Closing style: Warm, polite Sri Lankan beauty advisor tone (friendly, helpful). If the customer mentions a wedding, warmly ask when their wedding date is and offer to reserve their Rs. 9,799 COD pack.
+`.trim()
+
+// Fast, zero-cost local FAQ matcher for the most common Sri Lankan bridal skincare questions
+export function matchLocalFaq(question, lang) {
+  const q = (question || '').toLowerCase()
+  const si = lang === 'si'
+
+  if (/oily|dry|sensitive|acne|pimple|skin type|තෙල්|වියළි|සංවේදී|කුරුලෑ|සමට|හොඳද|hodada|hodaida/i.test(q)) {
+    return si
+      ? 'මෙය 100% ස්වාභාවික හර්බල් අමුද්‍රව්‍ය වලින් සාදා ඇති නිසා සාමාන්‍ය, වියළි සහ තෙල් සහිත සමට සුදුසුයි 🌿 ඉතා සංවේදී සමක් නම් පළමුව සුළු ප්‍රමාණයක් අත්හදා බලන්න. රු. 9,799 පැක් එක ඇණවුම් කරන්න පහත බොත්තම ඔබන්න.'
+      : 'Our Bridal Pack is made with 100% natural herbal ingredients (no harsh bleaching chemicals), suitable for normal, dry, and oily skin 🌿 For very sensitive skin, we recommend a quick patch test first. Tap below if you’d like to order (Rs. 9,799, Free COD).'
+  }
+
+  if (/chemical|bleach|mercury|safe|side effect|natural|herbal|රසායනික|අතුරු|ආරක්ෂිත|ස්වාභාවික/i.test(q)) {
+    return si
+      ? 'අපගේ නිෂ්පාදන 100% ස්වාභාවික ශ්‍රී ලාංකික හර්බල් අමුද්‍රව්‍ය වලින් සාදා ඇත. හානිකර රසායනික හෝ බ්ලීචින් අඩංගු නොවේ 🌿'
+      : 'All 5 products are 100% natural herbal & Ayurvedic formulas handcrafted in Sri Lanka — free from harsh bleaching chemicals and parabens 🌿'
+  }
+
+  if (/how to use|use|routine|apply|morning|night|komada|us knne|mk wenne|kochchra|klekin|up wenawada|පාවිච්චි|භාවිත|ගාන්නේ|කොහොමද|use karanne|wedding/i.test(q)) {
+    return si
+      ? '✨ 100% ස්වාභාවික හර්බල් නිසා සම වියළෙන්නේ නැතුව, අඳුරු ලප අඩු කරලා natural glow එකක් දෙනවා.\n\n🌸 පාවිච්චි කරන විදිහ:\n☀️ උදේට: Rice Water Face Wash → Rose Face Toner → Butterfly Pea Gel\n🌙 රෑට: Face Wash → Rose Toner → Kumkumadi Serum (බින්දු 2–3) → Pinky Face Cream\n\n⏳ දවස් 3න් සමේ සිනිඳු බව සහ පැහැපත් වෙනසක් දැනෙන්න පටන් ගන්නවා ✨ ඔයාගේ Wedding එක කවදද තියෙන්නේ dear? 💍'
+      : '✨ 100% natural herbal care that gently brightens and gives a smooth glass-skin glow (no harsh chemicals).\n\n🌸 Simple daily routine:\n☀️ Morning: Rice Water Face Wash → Rose Face Toner → Butterfly Pea Gel\n🌙 Night: Face Wash → Rose Toner → 2–3 drops Kumkumadi Serum → Pinky Face Cream\n\n⏳ You start feeling softer, brighter skin within 3 days ✨ When is your wedding date (or are you ordering for daily glow)? 💍'
+  }
+
+  if (/how long|days|kandy|galle|colombo|gampaha|jaffna|kurunegala|delivery|දවස්|කීයක්|ඩිලිවරි|එන්න/i.test(q)) {
+    return si
+      ? 'දිවයින පුරා ඕනෑම ප්‍රදේශයකට වැඩ කරන දින 1–3 ක් ඇතුළත නොමිලේ ගෙන්වා ගත හැක 🚚 භාණ්ඩ ලැබුණු පසු රු. 9,799 ගෙවන්න.'
+      : 'Free islandwide delivery takes 1–3 working days anywhere in Sri Lanka 🚚 You only pay Rs. 9,799 in cash when your pack arrives.'
+  }
+
+  if (/result|week|glow|whitening|වෙනසක්|ප්‍රතිඵල|සුදු/i.test(q)) {
+    return si
+      ? 'දවස් 3න් සමේ සිනිඳු බව සහ පැහැපත් වෙනසක් දැනෙන්න පටන් ගන්නවා ✨ දිගටම පාවිච්චි කළොත් Wedding එකට ලස්සන natural bridal glow එකක් ගන්න පුළුවන්!'
+      : 'You start noticing softer, brighter skin in just 3 days ✨ Continued daily use builds a gorgeous natural bridal glow!'
+  }
+
+  return null
+}
+
+// Optional Gemini API Q&A for free-form Sinhala / Singlish / English client questions
+export async function answerClientQuestion(question, lang, apiKey = process.env.GEMINI_API_KEY) {
+  const local = matchLocalFaq(question, lang)
+  if (local) return local
+  if (!apiKey) return null
+
+  const langHint = lang === 'si'
+    ? 'Reply in warm, friendly spoken Sinhala using Sinhala letters (even if the customer wrote in Singlish with typos). Keep it concise and helpful.'
+    : 'Reply in warm, concise English (friendly Sri Lankan beauty brand tone). Keep it under 4 short lines.'
+
+  const prompt = [
+    'You are the WhatsApp beauty advisor for AM Soul Mate in Sri Lanka.',
+    'Answer ONLY using the verified facts below. Never invent discounts, medical cures, or unverified certifications.',
+    'If the customer asks something outside these facts (medical issues, complaints, wholesale, custom orders), reply with exactly: HANDOFF',
+    langHint,
+    '',
+    'FACTS:',
+    BRIDAL_FACTS,
+    '',
+    `CUSTOMER QUESTION: ${question}`
+  ].join('\n')
+
+  try {
+    const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash'
+    const resp = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { temperature: 0.3, maxOutputTokens: 220 }
+        }),
+        signal: AbortSignal.timeout(7000)
+      }
+    )
+    if (!resp.ok) return null
+    const data = await resp.json()
+    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim()
+    if (!text || /^HANDOFF\b/i.test(text)) return null
+    return text
+  } catch {
+    return null
+  }
+}
