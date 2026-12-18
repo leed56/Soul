@@ -18,10 +18,31 @@ Visible glow: Softness and a noticeable brightening/fairness difference start in
 Closing style: Warm, polite Sri Lankan beauty advisor tone (friendly, helpful). Never cut off mid-sentence. If the customer mentions a wedding, warmly ask when their wedding date is and offer to reserve their Rs. 9,799 COD pack.
 `.trim()
 
-// Fast, zero-cost local FAQ matcher for the most common Sri Lankan bridal skincare questions
+// Auto-spelling & brand-word guard for AI-generated Sinhala replies
+function cleanSinhala(text) {
+  return text
+    .replace(/ස්වභාවික/g, 'ස්වාභාවික')
+    .replace(/උද්භද/g, 'උද්භිද')
+    .replace(/ආයුර්වේද\s*උද්භිද\s*සාරයෙන්\s*සමන්විත/g, 'හර්බල් අමුද්‍රව්‍ය වලින් සාදා ඇති')
+    .replace(/ඖෂධීය\s*රූපලාවණ්‍ය/g, 'හර්බල් බියුටි')
+}
+
+// Fast, zero-cost human-verified FAQ matcher for the top Sri Lankan bridal skincare questions
 export function matchLocalFaq(question, lang) {
   const q = (question || '').toLowerCase()
   const si = lang === 'si'
+
+  if (/only.*serum|serum.*only|witharak|විතරක්|single|separate|වෙනම/i.test(q)) {
+    return si
+      ? 'ඔව් dear! 💕 අපගේ නිෂ්පාදන වෙනමත් ගන්න පුළුවන් (උදා: Pure Kumkumadi Serum රු. 1,500, Rose Face Toner රු. 1,100) — සම්පූර්ණ මිල ලැයිස්තුව https://amsoulmate.com වෙබ් අඩවියෙන් බලන්න. නමුත් Bridal Pack එක (රු. 9,799) ගත්තොත් Full-Size නිෂ්පාදන 5ම + FREE Lip Balm + නොමිලේ ඩිලිවරි ලැබෙන නිසා වැඩි වාසියක් තියෙනවා ✨'
+      : 'Yes dear! 💕 You can order individual items too (e.g., Pure Kumkumadi Serum Rs. 1,500, Rose Face Toner Rs. 1,100) at https://amsoulmate.com. However, the Bridal Pack (Rs. 9,799) gives the best value with all 5 full-size products + FREE Lip Balm + FREE islandwide delivery ✨'
+  }
+
+  if (/sudu|fair|bright|whiten|glow|පැහැපත්|සුදු|වෙනසක්|ප්‍රතිඵල/i.test(q) && !/how to use|use\s*k|komada|kohmad|පාවිච්චි|කොහොමද/i.test(q)) {
+    return si
+      ? 'ඔව් dear! ✨ අපගේ 100% ස්වාභාවික හර්බල් අමුද්‍රව්‍ය වලින් සාදා ඇති Bridal Pack එකෙන් දවස් 3න් සමේ මෘදු බව සහ පැහැපත් වෙනසක් දැනෙන්න පටන් ගන්නවා 🌿 හානිකර රසායනික නැති නිසා සමට හරිම ආරක්ෂිතයි!'
+      : 'Yes dear! ✨ Our 100% natural herbal Bridal Pack starts giving noticeable softness and a brighter natural glow within 3 days 🌿 Completely free from harsh bleaching chemicals!'
+  }
 
   if (/oily|dry|sensitive|acne|pimple|skin type|තෙල්|වියළි|සංවේදී|කුරුලෑ|සමට/i.test(q)) {
     return si
@@ -79,9 +100,17 @@ export async function answerClientQuestion(question, lang, apiKey = process.env.
     : 'Auto-detect language: if the customer wrote ANY Sinhala or Singlish (romanized Sinhala like "sudu", "wenawada", "mata", "lapa", "koheda"), reply in warm, friendly spoken Sinhala using Sinhala letters. Otherwise reply in warm, concise English (under 4 short lines).'
 
   const prompt = [
-    'You are the WhatsApp beauty advisor for AM Soul Mate in Sri Lanka.',
+    'You are the friendly WhatsApp beauty advisor for AM Soul Mate (Pvt) Ltd in Sri Lanka.',
     'Answer ONLY using the verified facts below. Never invent discounts, medical cures, or unverified certifications.',
-    'If the customer asks something outside these facts (medical issues, complaints, wholesale, custom orders), reply with exactly: HANDOFF',
+    'If the customer asks something completely outside these facts (medical issues, complaints, wholesale), reply with exactly: HANDOFF',
+    'SINHALA STYLE RULES (CRITICAL):',
+    '- Write simple, warm, natural spoken Sri Lankan Sinhala (like a friendly shop advisor, NOT stiff textbook Sinhala).',
+    '- ALWAYS use "හර්බල්" / "හර්බල් බියුටි" (NEVER use heavy words like "ආයුර්වේද උද්භිද", "උද්භද", or "ඖෂධීය රූපලාවණ්‍ය").',
+    '- Always spell "ස්වාභාවික" correctly.',
+    '- Keep replies short (2–3 natural sentences).',
+    'GOLDEN SINHALA EXAMPLES:',
+    'Q: sudu wenawada? -> A: ඔව් dear! ✨ අපගේ 100% ස්වාභාවික හර්බල් අමුද්‍රව්‍ය වලින් සාදා ඇති Bridal Pack එකෙන් දවස් 3න් සමේ මෘදු බව සහ පැහැපත් වෙනසක් දැනෙන්න පටන් ගන්නවා 🌿',
+    'Q: facial ekakda? -> A: ඔව් dear! 💕 මෙය ගෙදරදීම පහසුවෙන් කරගත හැකි සම්පූර්ණ 5-Step හර්බල් බියුටි පැක් එකක් (රු. 9,799 • FREE Lip Balm + නොමිලේ Cash on Delivery).',
     langHint,
     '',
     'FACTS:',
@@ -115,10 +144,10 @@ export async function answerClientQuestion(question, lang, apiKey = process.env.
         continue
       }
       const data = await resp.json()
-      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim()
-      if (!text || text.length < 15) continue
-      if (/^HANDOFF\b/i.test(text)) return null
-      return text
+      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim()
+      if (!rawText || rawText.length < 15) continue
+      if (/^HANDOFF\b/i.test(rawText)) return null
+      return cleanSinhala(rawText)
     } catch (err) {
       console.error(`Gemini ${model} error:`, err?.message || 'unknown')
     }
