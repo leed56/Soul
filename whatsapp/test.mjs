@@ -54,17 +54,17 @@ test('4-step English and Sinhala ad closing flows with interactive buttons', () 
     const addressFromBtn = reply(first, btn('order', 'Order Now'))
     assert.equal(addressFromBtn.stage, 'address')
 
-    // Question during address step routes to Q&A instead of saving bad order
-    const midQuestion = reply(addressFromBtn, msg('Is it safe for oily skin?'))
+    // Question during address step (including Tanglish without '?') routes to Q&A instead of saving bad order
+    const midQuestion = reply(addressFromBtn, msg('neenga ennga'))
     assert.equal(midQuestion.stage, 'address')
     assert.equal(midQuestion.needsAI, true)
 
-    // Step 4: Valid address -> confirmed order + silence thereafter
+    // Step 4: Valid address -> confirmed order; quiet on random chatter, but restarts cleanly on fresh greeting
     const order = reply(addressFromBtn, msg('Nimali Perera, 42 Galle Road, Colombo 03'))
     assert.equal(order.stage, 'order')
     assert.equal(order.orderDetails, 'Nimali Perera, 42 Galle Road, Colombo 03')
-    assert.equal(reply(order, msg('1')), undefined)
     assert.equal(reply(order, msg('thanks')), undefined)
+    assert.equal(reply(order, msg('kohmada')).stage, 'details')
   }
 })
 

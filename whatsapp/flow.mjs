@@ -56,10 +56,9 @@ export function reply(state, m) {
   const si = lang === 'si'
   const say = (stage, en, sl, extra = {}) => ({ stage, lang, text: si ? sl : en, ...extra })
 
-  // Never interrupt once order confirmed; if in manual mode, still let explicit Order/Delivery buttons or fresh greetings re-open
-  if (state?.stage === 'order') return
-  const isRestart = /^(hi|hello|hey|bridal|බ්‍රයිඩල්|menu|details|start)/i.test(body)
-  if (state?.stage === 'manual' && !['order', 'delivery'].includes(btnId) && !isRestart) return
+  // Allow fresh greetings or explicit buttons even after an earlier order/handoff so customers are never ignored
+  const isRestart = /^(hi|hello|hey|bridal|බ්‍රයිඩල්|menu|details|start|koh?ma?da?|kohmd|ආයුබෝවන්|හෙලෝ)/i.test(body)
+  if ((state?.stage === 'order' || state?.stage === 'manual') && !['order', 'delivery'].includes(btnId) && !isRestart) return
 
   // Explicit opt-out
   if (/^(stop|unsubscribe|නවත්වන්න)$/i.test(body)) return { stage: 'manual', lang }
@@ -86,11 +85,15 @@ export function reply(state, m) {
   // Step 4: Capture Address & Confirm Order (if already in 'address' stage)
   if (state?.stage === 'address') {
     if (/cancel|no|එපා|නෑ/i.test(body)) return human()
-    // If customer asks a question instead of sending address, route to Q&A without losing their place
-    if (/[?？]/.test(body) || /^(how|is it|can i|කොහොමද|හොඳද|දවස්)/i.test(body)) {
+    const looksLikeQuestion =
+      /[?？]/.test(body) ||
+      /\b(how|what|where|when|is it|can i|neenga|ennga|enga|enna|epdi|koheda|komada|kohmad|kiyada|sudu|hodaida|කොහොමද|කොහෙද|හොඳද|දවස්)\b/i.test(body)
+    const words = body.split(/[\s,]+/).filter(Boolean)
+    const looksLikeAddress = body.length >= 15 && words.length >= 3 && !looksLikeQuestion
+
+    if (!looksLikeAddress) {
       return { stage: 'address', lang, needsAI: true, question: body, buttons: getButtons(lang, 'order_only') }
     }
-    if (body.length < 10) return human()
     return say(
       'order',
       'Thank you! 💕 We have received your Bridal Pack (Rs. 9,799 • Free COD + Free Lip Balm) details. Our team will verify your address and confirm dispatch right here shortly.',
