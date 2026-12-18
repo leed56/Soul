@@ -45,7 +45,7 @@ export function reply(state, m) {
   // Detect Sinhala/Singlish, Tamil/Tanglish, or clean English dynamically per message
   const hasSinhala = /[\u0d80-\u0dff]/u.test(body)
   const hasTamil = /[\u0b80-\u0bff]/u.test(body)
-  const singlish = /\b(koh?ma?da?|kohmd|koheda|thiyenne|toyenne|tiyenne|meka|hodaida|hodada|hoda|sudu|kalui|lapa|kurula|kiyada|keeyada|gana|ganna|oni|one|wistara|wisthara|pawichchi|use\s*karan|dawas|sathi|muna|sama|wenne|wenawada|wenawa|mage|mata|oya|eka|thiyenawa|nadda|puluvanda|puluwanda|lankawa|ewanna|denna|karanna|akka|nangi)\b/i.test(body)
+  const singlish = /\b(koh?ma?da?|kohmd|koheda|thiyenne|thiyena|tiynee|toyenne|tiyenne|aluth|monawada|monada|badu|meka|hodaida|hodada|hoda|sudu|kalui|lapa|kurula|kiyada|keeyada|gana|ganna|oni|one|wistara|wisthara|pawichchi|use\s*karan|dawas|sathi|muna|sama|wenne|wenawada|wenawa|mage|mata|oya|eka|thiyenawa|nadda|puluvanda|puluwanda|lankawa|ewanna|denna|karanna|akka|nangi)\b/i.test(body)
   const isClearEnglish = /^[a-z0-9\s.,?!'"-]+$/i.test(body) && !singlish && /[a-z]{2,}/i.test(body)
 
   let lang = state?.lang || ad || 'en'

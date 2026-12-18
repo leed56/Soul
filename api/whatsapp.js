@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
-import { reply } from '../whatsapp/flow.mjs'
+import { reply, getButtons } from '../whatsapp/flow.mjs'
 import { answerClientQuestion } from '../whatsapp/ai.mjs'
 
 export const config = {
@@ -76,11 +76,12 @@ async function processMessage(m, echo, env) {
   if (!result) return
   memSeen.set(m.id, now)
 
-  // Smart FAQ / optional Gemini AI Q&A — keep chat active in 'details' so follow-up messages are never silenced!
+  // Smart FAQ / optional Gemini AI Q&A — auto-sync button language with AI reply script!
   if (result.needsAI) {
     const answer = await answerClientQuestion(result.question, result.lang, env.GEMINI_API_KEY)
     if (answer) {
-      result = { stage: result.stage, lang: result.lang, text: answer, buttons: result.buttons }
+      const finalLang = /[\u0d80-\u0dff]/u.test(answer) ? 'si' : result.lang
+      result = { stage: result.stage, lang: finalLang, text: answer, buttons: getButtons(finalLang, result.buttons?.length === 2 ? 'order_only' : 'full') }
     } else {
       result = {
         stage: 'details',
