@@ -46,11 +46,12 @@ export function reply(state, m) {
   const lang = si ? 'si' : 'en'
   const say = (stage, en, sl, extra = {}) => ({ stage, lang, text: si ? sl : en, ...extra })
 
-  // Never interrupt once handed off to human or order confirmed
-  if (state?.stage === 'manual' || state?.stage === 'order') return
+  // Never interrupt once handed off to human or order confirmed — unless user explicitly taps Order/Delivery button
+  if (state?.stage === 'order') return
+  if (state?.stage === 'manual' && !['order', 'delivery'].includes(btnId)) return
 
-  // Ignore unrelated chats unless they came from a Bridal ad or mention Bridal Pack
-  if (!state && !ad && !/bridal|බ්‍රයිඩල්/i.test(body)) return
+  // Ignore unrelated chats unless they came from a Bridal ad, mention Bridal Pack, or greet on the dedicated bot line
+  if (!state && !ad && !/bridal|බ්‍රයිඩල්|^(hi|hello|hey|kohamda|kohomada|kohmada|ආයුබෝවන්|හෙලෝ)\b/i.test(body)) return
 
   // Explicit opt-out
   if (/^(stop|unsubscribe|නවත්වන්න)$/i.test(body)) return { stage: 'manual', lang }
@@ -92,9 +93,8 @@ export function reply(state, m) {
 
   // Step 3: Explicit Order Intent -> Ask for Name & Full Delivery Address
   if (
-    state &&
-    (btnId === 'order' ||
-      /^(1|order|order now|yes|buy|ඇණවුම් කරන්න|ඕඩර් කරන්න|ගන්න ඕන|ඔව්)$/i.test(body))
+    btnId === 'order' ||
+    (state && /^(1|order|order now|yes|buy|ඇණවුම් කරන්න|ඕඩර් කරන්න|ගන්න ඕන|ඔව්)$/i.test(body))
   ) {
     return say(
       'address',
@@ -104,7 +104,8 @@ export function reply(state, m) {
   }
 
   // Entry from Ad or explicit details/price request -> Step 1
-  if (!state || ad || /^(details|price|menu|විස්තර|මිල)$/i.test(body)) return offer
+  if (!state && !btnId) return offer
+  if (ad || /^(details|price|menu|විස්තර|මිල)$/i.test(body)) return offer
 
   // Step 2a: Delivery & COD Reassurance
   if (

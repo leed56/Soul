@@ -6,9 +6,11 @@ import { matchLocalFaq, answerClientQuestion } from './ai.mjs'
 const msg = body => ({ text: { body } })
 const btn = (id, title = '') => ({ interactive: { type: 'button_reply', button_reply: { id, title } } })
 
-test('ignores unrelated non-Bridal chats', () => {
-  assert.equal(reply(null, msg('hello')), undefined)
-  assert.equal(reply(null, msg('good morning')), undefined)
+test('ignores unrelated non-Bridal chats and greets on direct bot line', () => {
+  assert.equal(reply(null, msg('random spam text')), undefined)
+  const greet = reply(null, msg('hi'))
+  assert.equal(greet.stage, 'details')
+  assert.equal(greet.buttons.length, 3)
 })
 
 test('4-step English and Sinhala ad closing flows with interactive buttons', () => {
