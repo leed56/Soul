@@ -1,17 +1,13 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
-import { reply, getButtons } from '../whatsapp/flow.mjs'
+import { reply, getButtons, extractInput } from '../whatsapp/flow.mjs'
 import { answerClientQuestion } from '../whatsapp/ai.mjs'
+import { getChat, upsertChat, recordMessage, saveOrder, listChats, listOrders } from '../whatsapp/store.mjs'
 
 export const config = {
   api: {
     bodyParser: false
   }
 }
-
-// Warm-instance fallback store (for instant Test Number verification before attaching Supabase)
-const memChats = new Map()
-const memSeen = new Map()
-const memOrders = new Map()
 
 const eq = (a, b) => {
   const x = Buffer.from(a || '')
@@ -51,37 +47,58 @@ function buildWhatsAppPayload(to, text, buttons) {
   return { messaging_product: 'whatsapp', to, type: 'text', text: { body: text } }
 }
 
-function cleanupMemory(now) {
-  for (const [k, ts] of memSeen) if (now - ts > 86400000) memSeen.delete(k)
-  for (const [k, v] of memChats) if (now - v.updated > 30 * 86400000) memChats.delete(k)
-}
-
-async function processMessage(m, echo, env) {
+async function processMessage(m, echo, contactName, env) {
   const phone = echo ? m.to : m.from
   const now = Date.now()
   if (!/^\d{7,15}$/.test(phone) || !m.id || !(Math.abs(now - Number(m.timestamp) * 1000) < 3600000)) return
 
-  const state = memChats.get(phone) || null
+  const state = await getChat(phone, env)
+  const { body } = extractInput(m)
 
-  // Coexistence protection: manual reply from mobile switches chat to manual immediately
+  // Coexistence echo protection: manual reply from phone pauses AI automatically
   if (echo) {
-    if (state && !['order', 'failed'].includes(state.stage)) {
-      memChats.set(phone, { phone, stage: 'manual', lang: state.lang, updated: now })
+    if (state) {
+      await upsertChat({ ...state, stage: 'manual', ai_paused: true }, env)
     }
     return
   }
 
-  if (memSeen.has(m.id)) return
+  // Ensure chat row exists before inserting message (FK constraint)
+  const baseChat = {
+    phone,
+    customer_name: contactName || state?.customer_name || null,
+    stage: state?.stage || 'details',
+    lang: state?.lang || 'en',
+    ai_paused: Boolean(state?.ai_paused),
+    last_message: body || '[media]',
+    unread_count: (state?.unread_count || 0) + 1
+  }
+  await upsertChat(baseChat, env)
+
+  // Deduplicate by Meta message ID
+  const isNew = await recordMessage(
+    { wa_message_id: m.id, phone, direction: 'in', sender: 'customer', body: body || '[media]' },
+    env
+  )
+  if (!isNew) return
+
+  // If staff manually paused AI on this chat from Cloud Inbox, log incoming message & stay quiet
+  if (baseChat.ai_paused) return
+
   let result = reply(state, m)
   if (!result) return
-  memSeen.set(m.id, now)
 
-  // Smart FAQ / optional Gemini AI Q&A — auto-sync button language with AI reply script!
+  // Smart FAQ / Gemini AI Q&A — auto-sync button language with AI reply script
   if (result.needsAI) {
     const answer = await answerClientQuestion(result.question, result.lang, env.GEMINI_API_KEY)
     if (answer) {
       const finalLang = /[\u0d80-\u0dff]/u.test(answer) ? 'si' : result.lang
-      result = { stage: result.stage, lang: finalLang, text: answer, buttons: getButtons(finalLang, result.buttons?.length === 2 ? 'order_only' : 'full') }
+      result = {
+        stage: result.stage,
+        lang: finalLang,
+        text: answer,
+        buttons: getButtons(finalLang, result.buttons?.length === 2 ? 'order_only' : 'full')
+      }
     } else {
       result = {
         stage: 'details',
@@ -94,9 +111,15 @@ async function processMessage(m, echo, env) {
     }
   }
 
-  memChats.set(phone, { phone, stage: result.stage, lang: result.lang, updated: now })
+  await upsertChat({
+    ...baseChat,
+    stage: result.stage,
+    lang: result.lang,
+    ai_paused: result.stage === 'manual' ? true : baseChat.ai_paused
+  }, env)
+
   if (result.stage === 'order' && result.orderDetails) {
-    memOrders.set(phone, { phone, lang: result.lang, details: result.orderDetails, updated: now })
+    await saveOrder({ phone, lang: result.lang, details: result.orderDetails }, env)
   }
   if (!result.text) return
 
@@ -112,10 +135,8 @@ async function processMessage(m, echo, env) {
       signal: AbortSignal.timeout(8000)
     })
     if (!resp.ok) throw new Error(`Meta API HTTP ${resp.status}`)
+    await recordMessage({ phone, direction: 'out', sender: 'ai', body: result.text }, env)
   } catch (err) {
-    if (result.stage !== 'order') {
-      memChats.set(phone, { phone, stage: 'manual', lang: result.lang, updated: now })
-    }
     console.error('WhatsApp send failed:', err?.message || 'unknown error')
   }
 }
@@ -129,10 +150,8 @@ export default async function handler(req, res) {
     if (!env.WA_QUEUE_SECRET || !eq(req.headers.authorization, `Bearer ${env.WA_QUEUE_SECRET}`)) {
       return res.status(403).end()
     }
-    return res.status(200).json({
-      chats: [...memChats.values()].filter(c => ['manual', 'order'].includes(c.stage)),
-      orders: [...memOrders.values()]
-    })
+    const [chats, orders] = await Promise.all([listChats(env), listOrders(env)])
+    return res.status(200).json({ chats, orders })
   }
 
   // Meta Webhook verification handshake
@@ -159,17 +178,21 @@ export default async function handler(req, res) {
     const expected = 'sha256=' + createHmac('sha256', env.WA_APP_SECRET).update(raw).digest('hex')
     if (!eq(sig, expected)) return res.status(403).end()
 
-    cleanupMemory(Date.now())
     const body = JSON.parse(raw.toString('utf8'))
     for (const entry of body.entry || []) {
       for (const { value: v } of entry.changes || []) {
         if (v.metadata?.phone_number_id !== env.WA_PHONE_ID) continue
-        for (const m of v.message_echoes || []) await processMessage(m, true, env)
-        for (const m of v.messages || []) await processMessage(m, false, env)
+        const contactMap = new Map()
+        for (const c of v.contacts || []) {
+          if (c.wa_id && c.profile?.name) contactMap.set(c.wa_id, c.profile.name)
+        }
+        for (const m of v.message_echoes || []) await processMessage(m, true, null, env)
+        for (const m of v.messages || []) await processMessage(m, false, contactMap.get(m.from) || null, env)
       }
     }
     return res.status(200).end()
   } catch (err) {
+    console.error('Webhook error:', err?.message || 'unknown')
     return res.status(err?.statusCode || 500).end()
   }
 }
