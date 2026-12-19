@@ -1,9 +1,10 @@
 // AM Soul Mate — Multi-Product 4-Step English, Sinhala & Tamil WhatsApp Closing Flow
 // Bridal Pack (Rs. 9,799) Ad IDs: 120251006492950585 (si), 120251006492840585 (en)
-// Pinky Face Cream (Rs. 4,800) Ad IDs: 120251050167620585 (en), 120251050167820585 (si), 120251050168080585 (ta)
+// Pinky Face Cream (Rs. 4,800) Ad IDs: 120251050952580585 (en video), 120251050167620585 (en), 120251050167820585 (si), 120251050168080585 (ta)
 const ads = new Map([
   ['120251006492950585', { product: 'bridal', lang: 'si' }],
   ['120251006492840585', { product: 'bridal', lang: 'en' }],
+  ['120251050952580585', { product: 'pinky', lang: 'en' }],
   ['120251050167620585', { product: 'pinky', lang: 'en' }],
   ['120251050167820585', { product: 'pinky', lang: 'si' }],
   ['120251050168080585', { product: 'pinky', lang: 'ta' }]
@@ -207,7 +208,7 @@ export function reply(state, m) {
     Boolean(ad) ||
     isGreeting ||
     /^(bridal\s*pack|බ්‍රයිඩල්\s*පැක්|pinky(\s*face)?\s*cream|details|price|menu|විස්තර|මිල|kiyada|keeyada|gana\s*kiyada|விலை|விவரம்)[?!.\s]*$/i.test(body) ||
-    (mentionsPinky && /order|details|price|විස්තර|මිල|விவரம்|விலை|free delivery|නොමිලේ|இலவச/i.test(body))
+    (mentionsPinky && /order|details|price|send|විස්තර|මිල|விவரம்|விவரங்கள்|விலை|free delivery|නොමිලේ|இலவச/i.test(body))
 
   if (isOfferTrigger) {
     return offer

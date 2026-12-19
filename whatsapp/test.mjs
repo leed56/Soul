@@ -111,6 +111,7 @@ test('foreign-script guard blocks Bengali/garbage leaks and answers certified qu
 
 test('4-step Pinky Face Cream ad flows (English, Sinhala, Tamil) linked to Meta Ad IDs', async () => {
   const pinkyAds = [
+    ['120251050952580585', 'en', 'Hi 😍 I want to order the Rs. 4,800 Pinky Face Cream. Please send details.'],
     ['120251050167620585', 'en', 'Hi 💕 I want to order the Rs. 4,800 Pinky Face Cream (Free Delivery). Please send details!'],
     ['120251050167820585', 'si', 'හෙලෝ 💕 රු. 4,800 Pinky Face Cream එක (නොමිලේ ඩිලිවරි) ගැන විස්තර එවන්න පුළුවන්ද?'],
     ['120251050168080585', 'ta', 'வணக்கம் 💕 Rs. 4,800 Pinky Face Cream (இலவச டெலிவரி) பற்றிய விவரங்கள் அனுப்ப முடியுமா?']
