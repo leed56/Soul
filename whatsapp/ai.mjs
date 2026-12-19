@@ -20,7 +20,7 @@ Visible glow: Softness and a noticeable brightening difference start in 3 days (
 
 const PINKY_FACTS = `
 Company: AM Soul Mate (Pvt) Ltd, registered herbal beauty company based in Addalachenai, Sri Lanka.
-Product: Master Whitening Pinky Face Cream (Pinky Glow Face Cream) — Rs. 4,800 total (30g full-size jar).
+Product: Master Whitening Pinky Face Cream (Pinky Glow Face Cream) — Rs. 4,800 total (40g full-size jar).
 Delivery: FREE islandwide delivery across Sri Lanka (1–3 working days). Cash on Delivery (COD) available — pay Rs. 4,800 only when the cream arrives at your doorstep.
 Key benefits: Brightens & evens skin tone for a natural rosy glow, fades dark spots, acne marks & pigmentation, deeply nourishes and hydrates for soft smooth radiant skin.
 Ingredients & safety: 100% natural herbal formula enriched with Kumkuma Saffron, Lotus Petal Extract, Rose Hip Oil, Kojic Herbal Complex, Vitamin E, and Shea Butter. Free from harsh bleaching chemicals, mercury, or parabens. Suitable for normal, dry, combination, and oily skin (patch test recommended for very sensitive skin).

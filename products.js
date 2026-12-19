@@ -124,7 +124,7 @@ export const PRODUCTS = [
     rating: 4.9,
     reviewsCount: 88,
     badge: "Luxury Premium",
-    size: "30 g",
+    size: "40 g",
     tagline: "AM Soul Mate Master Pinky Glow Formula",
     description: "Our crowning jewel for flawless skin. A velvety, feather-light face cream loaded with saffron stamens, lotus blossoms, and brightening botanical peptides that reverse melanin accumulation and deliver a youthful rosy petal tint.",
     benefits: [
