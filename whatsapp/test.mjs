@@ -140,11 +140,19 @@ test('4-step Pinky Face Cream ad flows (English, Sinhala, Tamil) linked to Meta 
     assert.equal(addr.stage, 'pinky:address')
     assert.match(addr.text, /4,800/)
 
-    // Step 4: Valid address -> order confirmed with Pinky Face Cream productLabel
+    // Step 4: Valid address -> order confirmed with Pinky Face Cream productLabel & preserved language
     const order = reply(addr, msg('Kavitha Raj, 18 Main Street, Jaffna'))
     assert.equal(order.stage, 'order')
+    assert.equal(order.lang, lang)
     assert.equal(order.product, 'pinky')
     assert.equal(order.productLabel, 'Master Pinky Face Cream (Rs. 4,800)')
     assert.equal(order.orderDetails, 'Kavitha Raj, 18 Main Street, Jaffna')
   }
+
+  // Audit regressions: Singlish question during address step must NOT save fake order, and lapa FAQ hits locally
+  const midQ = reply({ stage: 'pinky:address', lang: 'si' }, msg('oily skin walata hodada'))
+  assert.equal(midQ.stage, 'pinky:address')
+  assert.equal(midQ.needsAI, true)
+  const lapaAns = await answerClientQuestion('lapa adu wenawada?', 'si', '', 'pinky')
+  assert.ok(lapaAns && lapaAns.includes('අඳුරු ලප'))
 })

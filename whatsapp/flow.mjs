@@ -90,11 +90,13 @@ export function reply(state, m) {
   const tanglish = /\b(vanakkam|evvalavu|evlo|eppadi|epdi|vendam|venum|neenga|ennga|enga|unga|kidaikkuma|nalla|irukka|irukku|enna|sollunga|anuppunga)\b/i.test(body)
   const isClearEnglish = /^[a-z0-9\s.,?!'"-]+$/i.test(body) && !singlish && !tanglish && /[a-z]{2,}/i.test(body)
 
+  const currentBase = getBaseStage(state?.stage)
+
   let lang = state?.lang || ad?.lang || 'en'
   if (hasSinhala || singlish) lang = 'si'
   else if (hasTamil || tanglish) lang = 'ta'
   else if (ad?.lang) lang = ad.lang
-  else if (isClearEnglish) lang = 'en'
+  else if (isClearEnglish && !btnId && currentBase !== 'address') lang = 'en'
 
   const pick = (en, si, ta) => (lang === 'si' ? si : lang === 'ta' ? ta : en)
   const say = (baseStage, en, si, ta, extra = {}) => ({
@@ -105,8 +107,6 @@ export function reply(state, m) {
     text: pick(en, si, ta),
     ...extra
   })
-
-  const currentBase = getBaseStage(state?.stage)
 
   // Allow fresh greetings, explicit product mentions, or buttons even after an earlier order/handoff
   const isRestart = /^(hi|hello|hey|bridal|බ්‍රයිඩල්|pinky|පින්කි|menu|details|start|koh?ma?da?|kohmd|ආයුබෝවන්|හෙලෝ|vanakkam|வணக்கம்)/i.test(body) || Boolean(ad) || mentionsPinky || mentionsBridal
@@ -149,7 +149,7 @@ export function reply(state, m) {
     if (/cancel|no|එපා|නෑ|வேண்டாம்/i.test(body)) return human()
     const looksLikeQuestion =
       /[?？]/.test(body) ||
-      /\b(how|what|where|when|is it|can i|neenga|ennga|enga|enna|epdi|eppadi|evlo|evvalavu|koheda|komada|kohmad|kiyada|sudu|hodaida|කොහොමද|කොහෙද|හොඳද|දවස්|எப்படி|எவ்வளவு|எங்கே)\b/i.test(body)
+      /\b(how|what|where|when|is it|can i|safe|chemical|bleach|oily|dry|sensitive|acne|pimple|neenga|ennga|enga|enna|epdi|eppadi|evlo|evvalavu|nalla|irukka|koheda|komada|kohmad|kiyada|keeyada|sudu|hodaida|hodada|walata|lapa|puluwanda|puluvanda|dawas|gana|pawichchi|කොහොමද|කොහෙද|හොඳද|දවස්|ලප|එපා|எப்படி|எவ்வளவு|எங்கே|நல்லதா)\b/i.test(body)
     const words = body.split(/[\s,]+/).filter(Boolean)
     const looksLikeAddress = body.length >= 15 && words.length >= 3 && !looksLikeQuestion
 

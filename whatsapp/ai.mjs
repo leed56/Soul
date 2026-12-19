@@ -71,7 +71,7 @@ export function matchLocalFaq(question, lang, product = 'bridal') {
     )
   }
 
-  if (/sudu|fair|bright|whiten|glow|spot|pigment|scar|mark|පැහැපත්|සුදු|වෙනසක්|ප්‍රතිඵල|ලප|பொலிவு|கரும்புள்ளி|வெள்ளை/i.test(q) && !/how to use|use\s*k|komada|kohmad|පාවිච්චි|කොහොමද|எப்படி/i.test(q)) {
+  if (/sudu|fair|bright|whiten|glow|spot|pigment|scar|mark|lapa|kalal|kalu|adu\s*wen|පැහැපත්|සුදු|වෙනසක්|ප්‍රතිඵල|ලප|பொலிவு|கரும்புள்ளி|வெள்ளை/i.test(q) && !/how to use|use\s*k|komada|kohmad|පාවිච්චි|කොහොමද|எப்படி/i.test(q)) {
     return isPinky
       ? pick(
         'Yes dear! ✨ Master Pinky Face Cream is enriched with Saffron & Lotus Petal Extract to fade dark spots, even skin tone, and give a natural rosy glow within 3–7 days of daily use 🌿 Zero harsh bleaching chemicals!',
