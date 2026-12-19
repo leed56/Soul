@@ -108,3 +108,43 @@ test('foreign-script guard blocks Bengali/garbage leaks and answers certified qu
   assert.ok(ans && ans.includes('AM Soul Mate (Pvt) Ltd'))
   assert.equal(hasForeignScript(ans), false)
 })
+
+test('4-step Pinky Face Cream ad flows (English, Sinhala, Tamil) linked to Meta Ad IDs', async () => {
+  const pinkyAds = [
+    ['120251050167620585', 'en', 'Hi 💕 I want to order the Rs. 4,800 Pinky Face Cream (Free Delivery). Please send details!'],
+    ['120251050167820585', 'si', 'හෙලෝ 💕 රු. 4,800 Pinky Face Cream එක (නොමිලේ ඩිලිවරි) ගැන විස්තර එවන්න පුළුවන්ද?'],
+    ['120251050168080585', 'ta', 'வணக்கம் 💕 Rs. 4,800 Pinky Face Cream (இலவச டெலிவரி) பற்றிய விவரங்கள் அனுப்ப முடியுமா?']
+  ]
+  for (const [id, lang, starter] of pinkyAds) {
+    // Step 1: Ad click -> Rs. 4,800 Pinky Face Cream offer + 3 buttons <= 20 chars
+    const first = reply(null, { ...msg(starter), referral: { source_id: id } })
+    assert.equal(first.lang, lang)
+    assert.equal(first.product, 'pinky')
+    assert.equal(first.stage, 'pinky:details')
+    assert.match(first.text, /4,800/)
+    assert.equal(first.buttons.length, 3)
+    for (const b of first.buttons) assert.ok(b.title.length <= 20, `Button too long: ${b.title}`)
+
+    // Step 2a: Delivery & COD button
+    const del = reply(first, btn('delivery', 'Delivery'))
+    assert.equal(del.stage, 'pinky:details')
+    assert.match(del.text, /4,800/)
+
+    // Step 2b: Product-specific FAQ without API key
+    const faq = await answerClientQuestion('How to use?', lang, '', 'pinky')
+    assert.ok(faq && faq.includes('4,800'))
+    assert.equal(hasForeignScript(faq), false)
+
+    // Step 3: Order intent -> address request
+    const addr = reply(first, btn('order', 'Order Now'))
+    assert.equal(addr.stage, 'pinky:address')
+    assert.match(addr.text, /4,800/)
+
+    // Step 4: Valid address -> order confirmed with Pinky Face Cream productLabel
+    const order = reply(addr, msg('Kavitha Raj, 18 Main Street, Jaffna'))
+    assert.equal(order.stage, 'order')
+    assert.equal(order.product, 'pinky')
+    assert.equal(order.productLabel, 'Master Pinky Face Cream (Rs. 4,800)')
+    assert.equal(order.orderDetails, 'Kavitha Raj, 18 Main Street, Jaffna')
+  }
+})

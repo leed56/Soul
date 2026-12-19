@@ -90,22 +90,40 @@ async function processMessage(m, echo, contactName, env) {
 
   // Smart FAQ / Gemini AI Q&A — auto-sync button language with AI reply script
   if (result.needsAI) {
-    const answer = await answerClientQuestion(result.question, result.lang, env.GEMINI_API_KEY)
+    const answer = await answerClientQuestion(result.question, result.lang, env.GEMINI_API_KEY, result.product)
     if (answer) {
-      const finalLang = /[\u0d80-\u0dff]/u.test(answer) ? 'si' : result.lang
+      const finalLang = /[\u0d80-\u0dff]/u.test(answer)
+        ? 'si'
+        : /[\u0b80-\u0bff]/u.test(answer)
+          ? 'ta'
+          : result.lang
       result = {
         stage: result.stage,
         lang: finalLang,
+        product: result.product,
+        productLabel: result.productLabel,
         text: answer,
         buttons: getButtons(finalLang, result.buttons?.length === 2 ? 'order_only' : 'full')
       }
     } else {
+      const isPinky = result.product === 'pinky'
+      const fallbackText = result.lang === 'si'
+        ? (isPinky
+          ? 'අපේ කණ්ඩායම ඉක්මනින්ම ඔබට පිළිතුරු දෙයි 💕 ඒ අතරතුර Master Pinky Face Cream (රු. 4,800 • නොමිලේ COD) ඇණවුම් කිරීමට පහත බොත්තම ඔබන්න!'
+          : 'අපේ කණ්ඩායම ඉක්මනින්ම ඔබට පිළිතුරු දෙයි 💕 ඒ අතරතුර බ්‍රයිඩල් පැක් (රු. 9,799 • නොමිලේ COD) ඇණවුම් කිරීමට පහත බොත්තම ඔබන්න!')
+        : result.lang === 'ta'
+          ? (isPinky
+            ? 'எங்கள் அழகு குழு விரைவில் பதிலளிக்கும் 💕 இதற்கிடையில் Master Pinky Face Cream (Rs. 4,800 • இலவச COD) ஆர்டர் செய்ய கீழே உள்ள பட்டனை அழுத்தவும்!'
+            : 'எங்கள் அழகு குழு விரைவில் பதிலளிக்கும் 💕 இதற்கிடையில் Bridal Pack (Rs. 9,799 • இலவச COD) ஆர்டர் செய்ய கீழே உள்ள பட்டனை அழுத்தவும்!')
+          : (isPinky
+            ? 'Our beauty team will reply to that shortly 💕 Meanwhile, tap below if you’d like to order the Master Pinky Face Cream (Rs. 4,800 • Free COD)!'
+            : 'Our beauty team will reply to that shortly 💕 Meanwhile, tap below if you’d like to order the Bridal Pack (Rs. 9,799 • Free COD)!')
       result = {
-        stage: 'details',
+        stage: result.stage,
         lang: result.lang,
-        text: result.lang === 'si'
-          ? 'අපේ කණ්ඩායම ඉක්මනින්ම ඔබට පිළිතුරු දෙයි 💕 ඒ අතරතුර බ්‍රයිඩල් පැක් (රු. 9,799 • නොමිලේ COD) ඇණවුම් කිරීමට පහත බොත්තම ඔබන්න!'
-          : 'Our beauty team will reply to that shortly 💕 Meanwhile, tap below if you’d like to order the Bridal Pack (Rs. 9,799 • Free COD)!',
+        product: result.product,
+        productLabel: result.productLabel,
+        text: fallbackText,
         buttons: result.buttons
       }
     }
@@ -119,7 +137,12 @@ async function processMessage(m, echo, contactName, env) {
   }, env)
 
   if (result.stage === 'order' && result.orderDetails) {
-    await saveOrder({ phone, lang: result.lang, details: result.orderDetails }, env)
+    await saveOrder({
+      phone,
+      lang: result.lang,
+      details: result.orderDetails,
+      product: result.productLabel || 'Bridal Pack (Rs. 9,799)'
+    }, env)
   }
   if (!result.text) return
 
