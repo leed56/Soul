@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { reply } from './flow.mjs'
-import { matchLocalFaq, answerClientQuestion } from './ai.mjs'
+import { matchLocalFaq, answerClientQuestion, hasForeignScript } from './ai.mjs'
 
 const msg = body => ({ text: { body } })
 const btn = (id, title = '') => ({ interactive: { type: 'button_reply', button_reply: { id, title } } })
@@ -94,4 +94,17 @@ test('built-in FAQ answers common Sinhala, Singlish, and English questions witho
   // Out-of-scope question returns null (triggers clean human handoff)
   const unknown = await answerClientQuestion('Can I become a wholesale distributor?', 'en', '')
   assert.equal(unknown, null)
+})
+
+test('foreign-script guard blocks Bengali/garbage leaks and answers certified question cleanly', async () => {
+  // Exact Bengali leak reported by user ("බ্লিචින්") MUST be rejected
+  assert.equal(hasForeignScript('කිසිදු හානිකර බ্লিචින් රසායනික'), true)
+  // Valid Sinhala + ZWJ + English + Emoji MUST pass
+  assert.equal(hasForeignScript('අපගේ 100% ස්වාභාවික හර්බල් බියුටි Bridal Pack ✨'), false)
+
+  const cert = reply(null, msg('oyala certified da'))
+  assert.equal(cert.lang, 'si')
+  const ans = await answerClientQuestion(cert.question, cert.lang, '')
+  assert.ok(ans && ans.includes('AM Soul Mate (Pvt) Ltd'))
+  assert.equal(hasForeignScript(ans), false)
 })
