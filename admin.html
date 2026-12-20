@@ -278,22 +278,22 @@
         </div>
       </div>
 
-      <!-- Navigation Tabs (Mobile-First 3-Column Grid -> Desktop Row) -->
+      <!-- Navigation Tabs (Mobile-First 2x2 Grid -> Desktop Row) -->
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b border-gray-200 pb-3 sm:pb-4">
-        <div class="grid grid-cols-3 sm:flex sm:items-center gap-2 w-full sm:w-auto">
+        <div class="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-2 w-full sm:w-auto">
           <button 
             id="tabBtnProducts" 
             onclick="switchTab('products')" 
-            class="px-2 sm:px-5 py-2.5 rounded-xl font-bold text-[11px] sm:text-xs tracking-wide sm:tracking-wider uppercase transition flex items-center justify-center gap-1.5 sm:gap-2 bg-brand-emerald text-white shadow whitespace-nowrap"
+            class="px-3 sm:px-4 py-2.5 rounded-xl font-bold text-[11px] sm:text-xs tracking-wide uppercase transition flex items-center justify-center gap-1.5 bg-brand-emerald text-white shadow whitespace-nowrap"
           >
             <i data-lucide="package" class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-brand-gold shrink-0"></i>
-            <span>Products <span class="hidden sm:inline">Manager </span>(<span id="tabCountProducts">0</span>)</span>
+            <span>Products (<span id="tabCountProducts">0</span>)</span>
           </button>
           
           <button 
             id="tabBtnCategories" 
             onclick="switchTab('categories')" 
-            class="px-2 sm:px-5 py-2.5 rounded-xl font-bold text-[11px] sm:text-xs tracking-wide sm:tracking-wider uppercase transition flex items-center justify-center gap-1.5 sm:gap-2 bg-white text-gray-600 hover:text-brand-dark border border-gray-200 whitespace-nowrap"
+            class="px-3 sm:px-4 py-2.5 rounded-xl font-bold text-[11px] sm:text-xs tracking-wide uppercase transition flex items-center justify-center gap-1.5 bg-white text-gray-600 hover:text-brand-dark border border-gray-200 whitespace-nowrap"
           >
             <i data-lucide="layers" class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-gray-500 shrink-0"></i>
             <span>Categories (<span id="tabCountCategories">0</span>)</span>
@@ -302,10 +302,19 @@
           <button 
             id="tabBtnInbox" 
             onclick="switchTab('inbox')" 
-            class="px-2 sm:px-5 py-2.5 rounded-xl font-bold text-[11px] sm:text-xs tracking-wide sm:tracking-wider uppercase transition flex items-center justify-center gap-1.5 sm:gap-2 bg-white text-gray-600 hover:text-brand-dark border border-gray-200 whitespace-nowrap"
+            class="px-3 sm:px-4 py-2.5 rounded-xl font-bold text-[11px] sm:text-xs tracking-wide uppercase transition flex items-center justify-center gap-1.5 bg-white text-gray-600 hover:text-brand-dark border border-gray-200 whitespace-nowrap"
           >
             <i data-lucide="message-circle" class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#25D366] shrink-0"></i>
-            <span><span class="sm:hidden">WA </span><span class="hidden sm:inline">WhatsApp Cloud </span>Inbox<span id="tabCountInbox" class="ml-1 px-1.5 py-0.5 rounded-full bg-[#25D366] text-white text-[10px] hidden">0</span></span>
+            <span>WA Inbox<span id="tabCountInbox" class="ml-1 px-1.5 py-0.5 rounded-full bg-[#25D366] text-white text-[10px] hidden">0</span></span>
+          </button>
+
+          <button 
+            id="tabBtnContacts" 
+            onclick="switchTab('contacts')" 
+            class="px-3 sm:px-4 py-2.5 rounded-xl font-bold text-[11px] sm:text-xs tracking-wide uppercase transition flex items-center justify-center gap-1.5 bg-white text-gray-600 hover:text-brand-dark border border-gray-200 whitespace-nowrap"
+          >
+            <i data-lucide="users" class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-brand-goldDark shrink-0"></i>
+            <span>Contacts (<span id="tabCountContacts">0</span>)</span>
           </button>
         </div>
 
@@ -486,6 +495,168 @@
                 <tr><td colspan="5" class="p-6 text-center text-gray-400">No cloud orders yet.</td></tr>
               </tbody>
             </table>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ==================== TAB 4: CLOUD CONTACTS & PROMOTIONS CRM ==================== -->
+      <div id="tabContentContacts" class="hidden space-y-5">
+
+        <!-- Connection Notice (shown only if not yet connected with passcode) -->
+        <div id="crmConnectBar" class="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 sm:p-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+          <div class="text-xs text-amber-900">
+            <strong class="font-bold">Connect Cloud CRM:</strong> Enter your Cloud Inbox Passcode to load Supabase contacts &amp; send promotions.
+          </div>
+          <div class="flex items-center gap-2">
+            <input type="password" id="crmPasscodeInput" placeholder="Cloud Inbox Passcode" class="flex-1 sm:w-48 px-3 py-2 text-xs rounded-xl border border-amber-300 bg-white focus:outline-none focus:border-brand-gold">
+            <button onclick="connectFromCrm()" class="gold-gradient-btn text-brand-dark font-bold text-xs px-4 py-2 rounded-xl shadow shrink-0">Connect</button>
+          </div>
+        </div>
+
+        <!-- CRM Segment KPI Strip -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="bg-white rounded-2xl p-3.5 border border-gray-200 shadow-sm">
+            <p class="text-[10px] font-bold uppercase tracking-wider text-gray-500">Total Contacts</p>
+            <h4 id="crmStatTotal" class="font-serif text-xl font-bold text-brand-dark mt-0.5">0</h4>
+          </div>
+          <div class="bg-white rounded-2xl p-3.5 border border-gray-200 shadow-sm">
+            <p class="text-[10px] font-bold uppercase tracking-wider text-emerald-700">Confirmed Buyers</p>
+            <h4 id="crmStatBuyers" class="font-serif text-xl font-bold text-emerald-700 mt-0.5">0</h4>
+          </div>
+          <div class="bg-white rounded-2xl p-3.5 border border-gray-200 shadow-sm">
+            <p class="text-[10px] font-bold uppercase tracking-wider text-amber-700">Hot Leads</p>
+            <h4 id="crmStatHot" class="font-serif text-xl font-bold text-amber-700 mt-0.5">0</h4>
+          </div>
+          <div class="bg-white rounded-2xl p-3.5 border border-gray-200 shadow-sm">
+            <p class="text-[10px] font-bold uppercase tracking-wider text-[#25D366]">Active (&lt;24h Window)</p>
+            <h4 id="crmStatActive24" class="font-serif text-xl font-bold text-[#15803d] mt-0.5">0</h4>
+          </div>
+        </div>
+
+        <!-- Filters & Actions Bar -->
+        <div class="bg-white p-3.5 sm:p-4 rounded-2xl border border-gray-200 shadow-sm space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+            <input type="text" id="crmSearch" oninput="renderCrmContacts()" placeholder="Search name, phone, or message..." class="w-full px-3 py-2 text-xs rounded-xl border border-gray-200 bg-gray-50 focus:outline-none focus:border-brand-gold">
+            <select id="crmFilterSegment" onchange="renderCrmContacts()" class="w-full px-3 py-2 text-xs rounded-xl border border-gray-200 bg-gray-50 focus:outline-none focus:border-brand-gold">
+              <option value="all">All Segments</option>
+              <option value="buyer">Buyers Only (Cross-sell)</option>
+              <option value="hot_lead">Hot Leads (Started Order)</option>
+              <option value="lead">Leads (No Order Yet)</option>
+              <option value="active24">Active &lt;24h Window</option>
+              <option value="optout">Opted Out (STOP)</option>
+            </select>
+            <select id="crmFilterProduct" onchange="renderCrmContacts()" class="w-full px-3 py-2 text-xs rounded-xl border border-gray-200 bg-gray-50 focus:outline-none focus:border-brand-gold">
+              <option value="all">All Products</option>
+              <option value="pinky">Pinky Face Cream</option>
+              <option value="bridal">Bridal Pack</option>
+              <option value="general">Other / General</option>
+            </select>
+            <select id="crmFilterLang" onchange="renderCrmContacts()" class="w-full px-3 py-2 text-xs rounded-xl border border-gray-200 bg-gray-50 focus:outline-none focus:border-brand-gold">
+              <option value="all">All Languages</option>
+              <option value="en">English (EN)</option>
+              <option value="si">Sinhala (SI)</option>
+              <option value="ta">Tamil (TA)</option>
+            </select>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-gray-100">
+            <label class="inline-flex items-center gap-2 text-xs font-semibold text-gray-700 cursor-pointer">
+              <input type="checkbox" id="crmSelectAll" onchange="toggleSelectAllCrm(this.checked)" class="rounded border-gray-300 text-brand-emerald focus:ring-brand-gold">
+              <span>Select all shown (<span id="crmShownCount">0</span>)</span>
+            </label>
+            <div class="flex flex-wrap items-center gap-2">
+              <button onclick="toggleAddContactForm()" class="px-3 py-1.5 rounded-xl border border-gray-200 bg-gray-50 hover:bg-gray-100 text-gray-800 font-bold text-xs flex items-center gap-1.5">
+                <i data-lucide="user-plus" class="w-3.5 h-3.5"></i> Add Contact
+              </button>
+              <button onclick="exportCrmCsv()" class="px-3 py-1.5 rounded-xl bg-brand-emerald text-white hover:bg-brand-forest font-bold text-xs flex items-center gap-1.5">
+                <i data-lucide="download" class="w-3.5 h-3.5 text-brand-gold"></i> Export CSV (Meta Ads)
+              </button>
+            </div>
+          </div>
+
+          <!-- Inline Add Contact Form -->
+          <form id="crmAddContactForm" onsubmit="saveManualContact(event)" class="hidden pt-3 border-t border-gray-100 grid grid-cols-1 sm:grid-cols-5 gap-2">
+            <input type="text" id="crmNewName" placeholder="Customer Name" class="px-3 py-2 text-xs rounded-xl border border-gray-200 bg-gray-50">
+            <input type="text" id="crmNewPhone" required placeholder="WhatsApp e.g. 94771234567" class="px-3 py-2 text-xs rounded-xl border border-gray-200 bg-gray-50">
+            <select id="crmNewLang" class="px-3 py-2 text-xs rounded-xl border border-gray-200 bg-gray-50">
+              <option value="si">Sinhala (SI)</option>
+              <option value="en">English (EN)</option>
+              <option value="ta">Tamil (TA)</option>
+            </select>
+            <select id="crmNewInterest" class="px-3 py-2 text-xs rounded-xl border border-gray-200 bg-gray-50">
+              <option value="pinky">Pinky Face Cream</option>
+              <option value="bridal">Bridal Pack</option>
+            </select>
+            <button type="submit" class="gold-gradient-btn text-brand-dark font-bold text-xs px-4 py-2 rounded-xl shadow">Save to Cloud</button>
+          </form>
+        </div>
+
+        <!-- Two-Column CRM: Contacts List + Promo Broadcast Composer -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <!-- Contacts List -->
+          <div class="lg:col-span-7 bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden flex flex-col max-h-[540px]">
+            <div class="p-3.5 bg-brand-emerald text-white flex items-center justify-between">
+              <span class="font-bold text-xs uppercase tracking-wider">Cloud Contacts Directory</span>
+              <span id="crmSelectedBadge" class="text-[11px] text-brand-goldLight font-semibold">0 selected</span>
+            </div>
+            <div id="crmContactsList" class="flex-1 overflow-y-auto divide-y divide-gray-100 custom-scroll">
+              <div class="p-6 text-center text-xs text-gray-400">Connect your Cloud Inbox Passcode above to view organized contacts.</div>
+            </div>
+          </div>
+
+          <!-- Promote / Broadcast Composer -->
+          <div class="lg:col-span-5 bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden flex flex-col">
+            <div class="p-3.5 bg-brand-emerald text-white flex items-center justify-between">
+              <span class="font-bold text-xs uppercase tracking-wider">Promote Other Products</span>
+              <span class="text-[10px] px-2 py-0.5 rounded-full bg-brand-gold/20 text-brand-goldLight font-bold">Auto-skips STOP</span>
+            </div>
+            <form onsubmit="sendPromoBroadcast(event)" class="p-4 space-y-3.5 text-xs">
+              <div>
+                <label class="block text-[11px] font-bold text-gray-600 uppercase mb-1.5">Broadcast Mode</label>
+                <div class="grid grid-cols-2 gap-2">
+                  <button type="button" id="crmModeTemplateBtn" onclick="setCrmBroadcastMode('template')" class="px-3 py-2 rounded-xl font-bold text-[11px] bg-brand-emerald text-white border border-brand-emerald">Meta Template (Any Contact)</button>
+                  <button type="button" id="crmModeTextBtn" onclick="setCrmBroadcastMode('text_24h')" class="px-3 py-2 rounded-xl font-bold text-[11px] bg-gray-50 text-gray-700 border border-gray-200">24h Follow-Up (Free)</button>
+                </div>
+              </div>
+
+              <!-- Mode A: Approved Meta Template -->
+              <div id="crmTemplateFields" class="space-y-2.5">
+                <p class="text-[11px] text-gray-500 bg-gray-50 p-2.5 rounded-xl border border-gray-100">
+                  Required by Meta for contacts &gt;24h old. Create your marketing template in <strong>Meta WhatsApp Manager</strong>, then enter its exact name below.
+                </p>
+                <div class="grid grid-cols-3 gap-2">
+                  <input type="text" id="crmTemplateName" placeholder="Template name (e.g. kumkumadi_promo)" class="col-span-2 px-3 py-2 text-xs rounded-xl border border-gray-200 bg-gray-50">
+                  <select id="crmTemplateLang" class="px-2.5 py-2 text-xs rounded-xl border border-gray-200 bg-gray-50">
+                    <option value="en">en</option>
+                    <option value="en_US">en_US</option>
+                    <option value="si">si</option>
+                    <option value="ta">ta</option>
+                  </select>
+                </div>
+                <input type="url" id="crmHeaderImg" placeholder="Optional Header Image URL (https://...)" class="w-full px-3 py-2 text-xs rounded-xl border border-gray-200 bg-gray-50">
+                <label class="inline-flex items-center gap-2 text-[11px] text-gray-700 cursor-pointer">
+                  <input type="checkbox" id="crmUseNameVar" class="rounded border-gray-300 text-brand-emerald">
+                  <span>Pass customer name into <code>{{1}}</code> body variable</span>
+                </label>
+              </div>
+
+              <!-- Mode B: 24h Window Free-form Text -->
+              <div id="crmTextFields" class="hidden space-y-2.5">
+                <div class="flex flex-wrap gap-1.5">
+                  <button type="button" onclick="applyPromoPreset('kumkumadi')" class="px-2.5 py-1 rounded-lg bg-amber-50 text-brand-goldDark border border-amber-200 text-[10px] font-bold hover:bg-amber-100">+ Kumkumadi Serum (Rs. 1,500)</button>
+                  <button type="button" onclick="applyPromoPreset('hair')" class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-bold hover:bg-emerald-100">+ Hair Combo (Rs. 2,300)</button>
+                  <button type="button" onclick="applyPromoPreset('pinky')" class="px-2.5 py-1 rounded-lg bg-pink-50 text-pink-800 border border-pink-200 text-[10px] font-bold hover:bg-pink-100">+ Pinky Follow-up (Rs. 4,800)</button>
+                </div>
+                <textarea id="crmPromoText" rows="4" placeholder="Hi {{name}} 💕 ... (Only sent to selected contacts active within the last 24 hours)" class="w-full px-3 py-2 text-xs rounded-xl border border-gray-200 bg-gray-50 focus:outline-none focus:border-brand-gold"></textarea>
+              </div>
+
+              <button type="submit" id="crmSendBtn" class="w-full bg-[#25D366] hover:bg-[#1ebe5a] text-white font-bold text-xs py-3 px-4 rounded-xl shadow transition flex items-center justify-center gap-2">
+                <i data-lucide="send" class="w-4 h-4"></i>
+                <span id="crmSendBtnLabel">Send Promotion to Selected (0)</span>
+              </button>
+              <div id="crmBroadcastResult" class="hidden text-[11px] p-2.5 rounded-xl bg-gray-50 border border-gray-200 text-gray-700"></div>
+            </form>
           </div>
         </div>
 
@@ -966,16 +1137,18 @@
       const tabs = {
         products: [document.getElementById('tabBtnProducts'), document.getElementById('tabContentProducts')],
         categories: [document.getElementById('tabBtnCategories'), document.getElementById('tabContentCategories')],
-        inbox: [document.getElementById('tabBtnInbox'), document.getElementById('tabContentInbox')]
+        inbox: [document.getElementById('tabBtnInbox'), document.getElementById('tabContentInbox')],
+        contacts: [document.getElementById('tabBtnContacts'), document.getElementById('tabContentContacts')]
       };
-      const activeCls = 'px-2 sm:px-5 py-2.5 rounded-xl font-bold text-[11px] sm:text-xs tracking-wide sm:tracking-wider uppercase transition flex items-center justify-center gap-1.5 sm:gap-2 bg-brand-emerald text-white shadow whitespace-nowrap';
-      const idleCls = 'px-2 sm:px-5 py-2.5 rounded-xl font-bold text-[11px] sm:text-xs tracking-wide sm:tracking-wider uppercase transition flex items-center justify-center gap-1.5 sm:gap-2 bg-white text-gray-600 hover:text-brand-dark border border-gray-200 whitespace-nowrap';
+      const activeCls = 'px-3 sm:px-4 py-2.5 rounded-xl font-bold text-[11px] sm:text-xs tracking-wide uppercase transition flex items-center justify-center gap-1.5 bg-brand-emerald text-white shadow whitespace-nowrap';
+      const idleCls = 'px-3 sm:px-4 py-2.5 rounded-xl font-bold text-[11px] sm:text-xs tracking-wide uppercase transition flex items-center justify-center gap-1.5 bg-white text-gray-600 hover:text-brand-dark border border-gray-200 whitespace-nowrap';
       for (const [key, [btn, content]] of Object.entries(tabs)) {
         if (!btn || !content) continue;
         btn.className = key === tabName ? activeCls : idleCls;
         content.classList.toggle('hidden', key !== tabName);
       }
-      if (tabName === 'inbox') initCloudInboxTab();
+      if (tabName === 'inbox' || tabName === 'contacts') initCloudInboxTab();
+      if (tabName === 'contacts') renderCrmContacts();
       lucide.createIcons();
     };
 
@@ -1036,6 +1209,7 @@
           : 'px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 font-semibold';
         renderWaChatList();
         renderWaOrders();
+        renderCrmContacts();
         if (waSelectedPhone) loadWaMessages(waSelectedPhone, true);
       } catch (e) {
         if (!silent) showToast('Failed to load Cloud Inbox.', 'error');
@@ -1195,6 +1369,310 @@
         body: JSON.stringify({ action: 'order_status', id, status })
       });
       if (r.ok) showToast(`Order #${id} marked ${status.toUpperCase()}.`, 'success');
+    };
+
+    // ==================== CLOUD CONTACTS & PROMOTIONS CRM ====================
+    const crmSelectedPhones = new Set();
+    let crmBroadcastMode = 'template';
+
+    function buildCrmContacts() {
+      const ordersByPhone = new Map();
+      for (const o of waOrders) {
+        const list = ordersByPhone.get(o.phone) || [];
+        list.push(o);
+        ordersByPhone.set(o.phone, list);
+      }
+      const now = Date.now();
+      return waChats.map(c => {
+        const orders = ordersByPhone.get(c.phone) || [];
+        const isOptOut = c.stage === 'optout';
+        const isBuyer = orders.length > 0;
+        const isHot = !isBuyer && !isOptOut && (c.stage === 'address' || c.stage === 'pinky:address');
+        const segment = isOptOut ? 'optout' : isBuyer ? 'buyer' : isHot ? 'hot_lead' : 'lead';
+        const updatedMs = c.updated_at ? Date.parse(c.updated_at) : 0;
+        const active24h = Boolean(updatedMs && now - updatedMs <= 23.5 * 3600 * 1000);
+        const orderProducts = orders.map(o => String(o.product || '')).join(' ');
+        const combinedText = `${c.stage || ''} ${c.last_message || ''} ${orderProducts}`.toLowerCase();
+        const productKey = /pinky|4,?800/.test(combinedText)
+          ? 'pinky'
+          : /bridal|9,?799/.test(combinedText)
+            ? 'bridal'
+            : 'general';
+        return {
+          ...c,
+          orders,
+          orderCount: orders.length,
+          segment,
+          active24h,
+          productKey
+        };
+      });
+    }
+
+    function getFilteredCrmContacts() {
+      const all = buildCrmContacts();
+      const q = (document.getElementById('crmSearch')?.value || '').trim().toLowerCase();
+      const seg = document.getElementById('crmFilterSegment')?.value || 'all';
+      const prod = document.getElementById('crmFilterProduct')?.value || 'all';
+      const lang = document.getElementById('crmFilterLang')?.value || 'all';
+      return all.filter(c => {
+        if (seg === 'active24' && !c.active24h) return false;
+        if (seg !== 'all' && seg !== 'active24' && c.segment !== seg) return false;
+        if (prod !== 'all' && c.productKey !== prod) return false;
+        if (lang !== 'all' && (c.lang || 'en') !== lang) return false;
+        if (q && !`${c.customer_name || ''} ${c.phone} ${c.last_message || ''}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+    }
+
+    function updateCrmSelectionUI() {
+      const count = crmSelectedPhones.size;
+      const badge = document.getElementById('crmSelectedBadge');
+      const btnLabel = document.getElementById('crmSendBtnLabel');
+      if (badge) badge.textContent = `${count} selected`;
+      if (btnLabel) btnLabel.textContent = `Send Promotion to Selected (${count})`;
+    }
+
+    window.renderCrmContacts = function() {
+      const pass = getWaPasscode();
+      const connectBar = document.getElementById('crmConnectBar');
+      if (connectBar) connectBar.classList.toggle('hidden', Boolean(pass));
+
+      const all = buildCrmContacts();
+      const tabCount = document.getElementById('tabCountContacts');
+      if (tabCount) tabCount.textContent = all.length;
+
+      const elTotal = document.getElementById('crmStatTotal');
+      if (!elTotal) return;
+      elTotal.textContent = all.length;
+      document.getElementById('crmStatBuyers').textContent = all.filter(c => c.segment === 'buyer').length;
+      document.getElementById('crmStatHot').textContent = all.filter(c => c.segment === 'hot_lead').length;
+      document.getElementById('crmStatActive24').textContent = all.filter(c => c.active24h && c.segment !== 'optout').length;
+
+      const filtered = getFilteredCrmContacts();
+      document.getElementById('crmShownCount').textContent = filtered.length;
+
+      const listEl = document.getElementById('crmContactsList');
+      if (!pass) {
+        listEl.innerHTML = '<div class="p-6 text-center text-xs text-gray-400">Connect your Cloud Inbox Passcode above to view organized contacts.</div>';
+        updateCrmSelectionUI();
+        return;
+      }
+      if (!filtered.length) {
+        listEl.innerHTML = '<div class="p-6 text-center text-xs text-gray-400">No contacts match the selected filters.</div>';
+        updateCrmSelectionUI();
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(c => {
+        const checked = crmSelectedPhones.has(c.phone) ? 'checked' : '';
+        const segBadge = c.segment === 'buyer'
+          ? `<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">Buyer (${c.orderCount})</span>`
+          : c.segment === 'hot_lead'
+            ? '<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">Hot Lead</span>'
+            : c.segment === 'optout'
+              ? '<span class="px-1.5 py-0.5 rounded bg-red-100 text-red-700 text-[10px] font-bold">Opted Out</span>'
+              : '<span class="px-1.5 py-0.5 rounded bg-gray-100 text-gray-600 text-[10px] font-bold">Lead</span>';
+        const prodBadge = c.productKey === 'pinky'
+          ? '<span class="px-1.5 py-0.5 rounded bg-pink-50 text-pink-700 border border-pink-200 text-[10px] font-semibold">Pinky</span>'
+          : c.productKey === 'bridal'
+            ? '<span class="px-1.5 py-0.5 rounded bg-amber-50 text-brand-goldDark border border-amber-200 text-[10px] font-semibold">Bridal</span>'
+            : '';
+        const winBadge = c.active24h
+          ? '<span class="px-1.5 py-0.5 rounded bg-green-50 text-green-700 text-[10px] font-semibold">&lt;24h</span>'
+          : '<span class="px-1.5 py-0.5 rounded bg-gray-100 text-gray-500 text-[10px]">Template</span>';
+        return `
+          <div class="p-3 hover:bg-gray-50 flex items-start gap-2.5">
+            <input type="checkbox" ${checked} onchange="toggleCrmPhone('${escHtml(c.phone)}', this.checked)" class="mt-1 rounded border-gray-300 text-brand-emerald focus:ring-brand-gold shrink-0">
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="font-bold text-xs text-brand-dark truncate">${escHtml(c.customer_name || '+' + c.phone)}</span>
+                <span class="text-[10px] text-gray-500 font-mono">+${escHtml(c.phone)}</span>
+                <span class="text-[10px] uppercase font-bold text-gray-500">${escHtml(c.lang || 'en')}</span>
+                ${segBadge}
+                ${prodBadge}
+                ${winBadge}
+              </div>
+              <p class="text-[11px] text-gray-500 truncate mt-0.5">${escHtml(c.last_message || '')}</p>
+            </div>
+            <div class="shrink-0 flex items-center gap-1">
+              <button onclick="openChatFromCrm('${escHtml(c.phone)}')" class="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-brand-emerald hover:text-white text-brand-emerald text-[10px] font-bold transition" title="Open WhatsApp Chat">Chat</button>
+              <button onclick="toggleCrmOptOut('${escHtml(c.phone)}', ${c.segment !== 'optout'})" class="px-2 py-1 rounded-lg border border-gray-200 hover:bg-red-50 hover:text-red-700 text-gray-500 text-[10px] font-semibold transition" title="${c.segment === 'optout' ? 'Re-enable promos' : 'Exclude from promos'}">${c.segment === 'optout' ? 'Restore' : 'Opt-Out'}</button>
+            </div>
+          </div>`;
+      }).join('');
+      updateCrmSelectionUI();
+    };
+
+    window.connectFromCrm = function() {
+      const pass = document.getElementById('crmPasscodeInput')?.value.trim();
+      if (!pass) return showToast('Enter your Cloud Inbox Passcode first.', 'error');
+      sessionStorage.setItem('am_soul_wa_passcode', pass);
+      const inboxPass = document.getElementById('waInboxPasscode');
+      if (inboxPass) inboxPass.value = pass;
+      refreshCloudInbox();
+    };
+
+    window.toggleCrmPhone = function(phone, checked) {
+      if (checked) crmSelectedPhones.add(phone);
+      else crmSelectedPhones.delete(phone);
+      updateCrmSelectionUI();
+    };
+
+    window.toggleSelectAllCrm = function(checked) {
+      const filtered = getFilteredCrmContacts();
+      for (const c of filtered) {
+        if (checked && c.segment !== 'optout') crmSelectedPhones.add(c.phone);
+        else crmSelectedPhones.delete(c.phone);
+      }
+      renderCrmContacts();
+    };
+
+    window.openChatFromCrm = function(phone) {
+      switchTab('inbox');
+      selectWaChat(phone);
+      const card = document.getElementById('waThreadCard');
+      if (card && window.innerWidth < 1024) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+
+    window.toggleAddContactForm = function() {
+      document.getElementById('crmAddContactForm')?.classList.toggle('hidden');
+    };
+
+    window.saveManualContact = async function(e) {
+      e.preventDefault();
+      const pass = getWaPasscode();
+      if (!pass) return showToast('Connect your Cloud Inbox Passcode first.', 'error');
+      const customer_name = document.getElementById('crmNewName').value.trim();
+      const phone = document.getElementById('crmNewPhone').value.trim();
+      const lang = document.getElementById('crmNewLang').value;
+      const interest = document.getElementById('crmNewInterest').value;
+      const r = await fetch('/api/inbox', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + pass, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'add_contact', customer_name, phone, lang, interest })
+      });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) return showToast(data.error || 'Failed to save contact.', 'error');
+      document.getElementById('crmAddContactForm').reset();
+      document.getElementById('crmAddContactForm').classList.add('hidden');
+      showToast(`Saved +${data.phone} to Cloud Contacts!`, 'success');
+      refreshCloudInbox(true);
+    };
+
+    window.toggleCrmOptOut = async function(phone, optedOut) {
+      const r = await fetch('/api/inbox', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + getWaPasscode(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'set_optout', phone, optedOut })
+      });
+      if (r.ok) {
+        if (optedOut) crmSelectedPhones.delete(phone);
+        showToast(optedOut ? `+${phone} excluded from promos.` : `+${phone} restored for promos.`, 'info');
+        refreshCloudInbox(true);
+      }
+    };
+
+    window.exportCrmCsv = function() {
+      const list = getFilteredCrmContacts();
+      if (!list.length) return showToast('No contacts to export.', 'error');
+      const header = ['phone', 'name', 'language', 'segment', 'product_interest', 'orders_count', 'active_24h', 'last_active'];
+      const escCsv = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const rows = list.map(c => [
+        '+' + c.phone,
+        c.customer_name || '',
+        c.lang || 'en',
+        c.segment,
+        c.productKey,
+        c.orderCount,
+        c.active24h ? 'yes' : 'no',
+        c.updated_at || ''
+      ].map(escCsv).join(','));
+      const csv = [header.join(','), ...rows].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `am-soulmate-contacts-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(`Exported ${list.length} contacts for Meta Custom Audiences / Excel!`, 'success');
+    };
+
+    window.setCrmBroadcastMode = function(mode) {
+      crmBroadcastMode = mode;
+      const isTpl = mode === 'template';
+      document.getElementById('crmTemplateFields').classList.toggle('hidden', !isTpl);
+      document.getElementById('crmTextFields').classList.toggle('hidden', isTpl);
+      document.getElementById('crmModeTemplateBtn').className = isTpl
+        ? 'px-3 py-2 rounded-xl font-bold text-[11px] bg-brand-emerald text-white border border-brand-emerald'
+        : 'px-3 py-2 rounded-xl font-bold text-[11px] bg-gray-50 text-gray-700 border border-gray-200';
+      document.getElementById('crmModeTextBtn').className = !isTpl
+        ? 'px-3 py-2 rounded-xl font-bold text-[11px] bg-brand-emerald text-white border border-brand-emerald'
+        : 'px-3 py-2 rounded-xl font-bold text-[11px] bg-gray-50 text-gray-700 border border-gray-200';
+    };
+
+    window.applyPromoPreset = function(key) {
+      const presets = {
+        kumkumadi: 'Hi {{name}} 💕 Thank you for connecting with AM Soul Mate! Pair your skincare with our bestseller Pure Kumkumadi Miracle Face Serum (Rs. 1,500) for an instant golden glow ✨ Reply YES if you would like to add it to your routine!',
+        hair: 'Hi {{name}} 🌿 Looking to stop hair fall & boost thick growth? Try our Super Growth Herbal Hair Oil & Shampoo Combo — Rs. 2,300 (100% Natural Herbal, Cash on Delivery) ✨ Reply HAIR for details!',
+        pinky: 'Hi {{name}} 🌸 Quick reminder — our Master Pinky Face Cream (Rs. 4,800) still includes FREE Islandwide Delivery & Cash on Delivery! Reply 1 to reserve yours today 💕'
+      };
+      const box = document.getElementById('crmPromoText');
+      if (box && presets[key]) box.value = presets[key];
+    };
+
+    window.sendPromoBroadcast = async function(e) {
+      e.preventDefault();
+      const pass = getWaPasscode();
+      if (!pass) return showToast('Connect your Cloud Inbox Passcode first.', 'error');
+      const phones = [...crmSelectedPhones];
+      if (!phones.length) return showToast('Select at least one contact first.', 'error');
+
+      const payload = {
+        action: 'broadcast',
+        mode: crmBroadcastMode,
+        phones,
+        staffName: localStorage.getItem('am_soul_wa_staff') || 'Promo Broadcast'
+      };
+      if (crmBroadcastMode === 'template') {
+        payload.templateName = document.getElementById('crmTemplateName').value.trim();
+        payload.templateLang = document.getElementById('crmTemplateLang').value;
+        payload.headerImageUrl = document.getElementById('crmHeaderImg').value.trim();
+        payload.useNameVar = document.getElementById('crmUseNameVar').checked;
+        if (!payload.templateName) return showToast('Enter your approved Meta Template Name.', 'error');
+      } else {
+        payload.text = document.getElementById('crmPromoText').value.trim();
+        if (!payload.text) return showToast('Write a promo message first.', 'error');
+      }
+
+      if (!confirm(`Send this ${crmBroadcastMode === 'template' ? 'Meta Template' : '24h Follow-Up'} promotion to ${phones.length} selected contact(s)? (Opted-out contacts are automatically skipped.)`)) {
+        return;
+      }
+
+      const btn = document.getElementById('crmSendBtn');
+      const resBox = document.getElementById('crmBroadcastResult');
+      btn.disabled = true;
+      resBox.classList.remove('hidden');
+      resBox.textContent = 'Sending promotion via WhatsApp Cloud API...';
+      try {
+        const r = await fetch('/api/inbox', {
+          method: 'POST',
+          headers: { Authorization: 'Bearer ' + pass, 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(data.error || 'Broadcast failed');
+        const summary = `Sent: ${data.sent} • Skipped Opt-out: ${data.skippedOptOut} • Skipped >24h: ${data.skippedWindow} • Failed: ${data.failed}`;
+        resBox.innerHTML = `<strong>Broadcast Complete:</strong> ${escHtml(summary)}${data.errors?.length ? '<br><span class="text-red-600">' + escHtml(data.errors.join(' | ')) + '</span>' : ''}`;
+        showToast(summary, data.sent > 0 ? 'success' : 'info');
+        refreshCloudInbox(true);
+      } catch (err) {
+        resBox.textContent = 'Error: ' + err.message;
+        showToast(err.message, 'error');
+      } finally {
+        btn.disabled = false;
+      }
     };
 
     // Render Category Dropdowns

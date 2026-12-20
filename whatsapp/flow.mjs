@@ -109,12 +109,12 @@ export function reply(state, m) {
     ...extra
   })
 
-  // Allow fresh greetings, explicit product mentions, or buttons even after an earlier order/handoff
+  // Allow fresh greetings, explicit product mentions, or buttons even after an earlier order/handoff/optout
   const isRestart = /^(hi|hello|hey|bridal|බ්‍රයිඩල්|pinky|පින්කි|menu|details|start|koh?ma?da?|kohmd|ආයුබෝවන්|හෙලෝ|vanakkam|வணக்கம்)/i.test(body) || Boolean(ad) || mentionsPinky || mentionsBridal
-  if ((currentBase === 'order' || currentBase === 'manual') && !['order', 'delivery'].includes(btnId) && !isRestart) return
+  if ((currentBase === 'order' || currentBase === 'manual' || currentBase === 'optout') && !['order', 'delivery'].includes(btnId) && !isRestart) return
 
-  // Explicit opt-out
-  if (/^(stop|unsubscribe|නවත්වන්න|நிறுத்து)$/i.test(body)) return { stage: 'manual', lang, product }
+  // Explicit opt-out (permanently tracked as 'optout' so promotional broadcasts auto-skip)
+  if (/^(stop|unsubscribe|නවත්වන්න|நிறுத்து)$/i.test(body)) return { stage: 'optout', lang, product }
 
   const human = () => say(
     'manual',

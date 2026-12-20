@@ -133,7 +133,7 @@ async function processMessage(m, echo, contactName, env) {
     ...baseChat,
     stage: result.stage,
     lang: result.lang,
-    ai_paused: result.stage === 'manual' ? true : baseChat.ai_paused
+    ai_paused: result.stage === 'manual' || result.stage === 'optout' ? true : baseChat.ai_paused
   }, env)
 
   if (result.stage === 'order' && result.orderDetails) {
