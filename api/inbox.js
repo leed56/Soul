@@ -1,4 +1,6 @@
 import { timingSafeEqual } from 'node:crypto'
+import { processSalesTurn } from '../whatsapp/engine.mjs'
+import { evaluateFollowupEligibility, getFollowupMessage } from '../whatsapp/followups.mjs'
 import {
   isDbConfigured,
   listChats,
@@ -9,7 +11,19 @@ import {
   upsertChat,
   getChat,
   recordMessage,
-  updateOrderStatus
+  updateOrderStatus,
+  listCampaigns,
+  upsertCampaign,
+  listKnowledge,
+  upsertKnowledge,
+  listMedia,
+  upsertMedia,
+  getAutomationSettings,
+  saveAutomationSettings,
+  cancelPendingFollowups,
+  listDueFollowups,
+  updateFollowup,
+  listEvents
 } from '../whatsapp/store.mjs'
 
 const eq = (a, b) => {
@@ -33,6 +47,69 @@ async function readJsonBody(req) {
   return raw ? JSON.parse(raw) : {}
 }
 
+function computeAnalytics({ chats, orders, campaigns, events }) {
+  const leadsByProduct = {}
+  const leadsByLang = {}
+  const leadsByAd = {}
+  let handovers = 0
+  let optedOut = 0
+
+  for (const c of chats) {
+    const pid = c.active_product_id || (c.stage?.startsWith('pinky:') ? 'PINKY_CREAM' : 'BRIDAL_COMBO')
+    leadsByProduct[pid] = (leadsByProduct[pid] || 0) + 1
+    const lang = c.preferred_language || c.detected_language || c.lang || 'en'
+    leadsByLang[lang] = (leadsByLang[lang] || 0) + 1
+    if (c.initial_ad_id) leadsByAd[c.initial_ad_id] = (leadsByAd[c.initial_ad_id] || 0) + 1
+    if (c.sales_stage === 'HUMAN_HANDOVER' || c.stage === 'manual') handovers++
+    if (c.opted_out || c.sales_stage === 'OPTED_OUT' || c.stage === 'optout') optedOut++
+  }
+
+  let confirmedOrders = 0
+  let deliveredOrders = 0
+  let cancelledOrders = 0
+  let grossSales = 0
+  let deliveredRevenue = 0
+
+  for (const o of orders) {
+    const amt = Number(o.total_amount || 0) || (String(o.product || '').includes('4,800') ? 4800 : 9799)
+    if (o.status === 'cancelled' || o.status === 'returned') {
+      cancelledOrders++
+    } else {
+      confirmedOrders++
+      grossSales += amt
+      if (o.status === 'delivered') {
+        deliveredOrders++
+        deliveredRevenue += amt
+      }
+    }
+  }
+
+  const totalAdSpendLkr = campaigns.reduce((s, c) => s + Number(c.ad_spend_lkr || 0), 0)
+  const uniqueCustomers = chats.length
+  const geminiCalls = events.filter(e => e.event_type === 'gemini_usage').length
+  const waSends = events.filter(e => e.event_type === 'whatsapp_send').length
+
+  return {
+    uniqueCustomers,
+    leadsByProduct,
+    leadsByLang,
+    leadsByAd,
+    confirmedOrders,
+    deliveredOrders,
+    cancelledOrders,
+    grossSales,
+    deliveredRevenue,
+    handovers,
+    optedOut,
+    totalAdSpendLkr,
+    costPerLeadLkr: totalAdSpendLkr > 0 && uniqueCustomers > 0 ? Math.round(totalAdSpendLkr / uniqueCustomers) : null,
+    costPerOrderLkr: totalAdSpendLkr > 0 && confirmedOrders > 0 ? Math.round(totalAdSpendLkr / confirmedOrders) : null,
+    roas: totalAdSpendLkr > 0 && grossSales > 0 ? Number((grossSales / totalAdSpendLkr).toFixed(2)) : null,
+    geminiCalls,
+    waSends
+  }
+}
+
 export default async function handler(req, res) {
   const env = process.env
   res.setHeader('Cache-Control', 'no-store')
@@ -51,8 +128,26 @@ export default async function handler(req, res) {
         await markRead(phone, env)
         return res.status(200).json({ phone, messages })
       }
-      const [chats, orders] = await Promise.all([listChats(env), listOrders(env)])
-      return res.status(200).json({ dbConnected: isDbConfigured(env), chats, orders })
+      const [chats, orders, campaigns, knowledge, media, settings, events] = await Promise.all([
+        listChats(env),
+        listOrders(env),
+        listCampaigns(env),
+        listKnowledge(env),
+        listMedia(env),
+        getAutomationSettings(env),
+        listEvents(300, env)
+      ])
+      const analytics = computeAnalytics({ chats, orders, campaigns, events })
+      return res.status(200).json({
+        dbConnected: isDbConfigured(env),
+        chats,
+        orders,
+        campaigns,
+        knowledge,
+        media,
+        settings,
+        analytics
+      })
     }
 
     if (req.method === 'POST') {
@@ -68,34 +163,27 @@ export default async function handler(req, res) {
 
         const resp = await fetch(`https://graph.facebook.com/v27.0/${env.WA_PHONE_ID}/messages`, {
           method: 'POST',
-          headers: {
-            Authorization: `Bearer ${env.WA_TOKEN}`,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            messaging_product: 'whatsapp',
-            to: phone,
-            type: 'text',
-            text: { body: text }
-          }),
+          headers: { Authorization: `Bearer ${env.WA_TOKEN}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ messaging_product: 'whatsapp', to: phone, type: 'text', text: { body: text } }),
           signal: AbortSignal.timeout(8000)
         })
         const data = await resp.json().catch(() => ({}))
-        if (!resp.ok) {
-          return res.status(502).json({ error: data?.error?.message || `Meta API HTTP ${resp.status}` })
-        }
+        if (!resp.ok) return res.status(502).json({ error: data?.error?.message || `Meta API HTTP ${resp.status}` })
 
         const existing = await getChat(phone, env)
         await upsertChat({
+          ...(existing || {}),
           phone,
           customer_name: existing?.customer_name || null,
           stage: 'manual',
+          sales_stage: 'HUMAN_HANDOVER',
           lang: existing?.lang || 'en',
           ai_paused: true,
           last_message: text,
           unread_count: 0
         }, env)
-        await recordMessage({ phone, direction: 'out', sender: staffName, body: text }, env)
+        await cancelPendingFollowups(phone, 'staff_replied', env)
+        await recordMessage({ wa_message_id: data?.messages?.[0]?.id || null, phone, direction: 'out', sender: staffName, body: text }, env)
         return res.status(200).json({ ok: true })
       }
 
@@ -108,11 +196,136 @@ export default async function handler(req, res) {
 
       if (action === 'order_status') {
         const { id, status } = body
-        if (!id || !['new', 'confirmed', 'dispatched', 'cancelled'].includes(status)) {
-          return res.status(400).json({ error: 'Invalid order id or status' })
-        }
+        const valid = ['new', 'pending_confirmation', 'confirmed', 'packing', 'dispatched', 'delivered', 'cancelled', 'returned']
+        if (!id || !valid.includes(status)) return res.status(400).json({ error: 'Invalid order id or status' })
         await updateOrderStatus(id, status, env)
         return res.status(200).json({ ok: true })
+      }
+
+      if (action === 'save_campaign') {
+        const c = body.campaign || {}
+        if (!c.id || !c.product_id) return res.status(400).json({ error: 'Campaign id and product_id required' })
+        const saved = await upsertCampaign({
+          id: String(c.id).trim(),
+          name: String(c.name || c.id).trim(),
+          product_id: String(c.product_id).trim(),
+          ad_ids: Array.isArray(c.ad_ids) ? c.ad_ids.map(String).filter(Boolean) : String(c.ad_ids || '').split(',').map(s => s.trim()).filter(Boolean),
+          selling_price: Math.max(0, Number(c.selling_price || 0)),
+          delivery_charge: Math.max(0, Number(c.delivery_charge || 0)),
+          free_delivery: Boolean(c.free_delivery),
+          complimentary_gift: c.complimentary_gift ? String(c.complimentary_gift).trim() : null,
+          in_stock: c.in_stock !== false,
+          cod_enabled: c.cod_enabled !== false,
+          media_url: c.media_url ? String(c.media_url).trim() : null,
+          active: c.active !== false,
+          ai_enabled: c.ai_enabled !== false,
+          ad_spend_lkr: Math.max(0, Number(c.ad_spend_lkr || 0))
+        }, env)
+        return res.status(200).json({ ok: true, campaign: saved })
+      }
+
+      if (action === 'save_knowledge') {
+        const k = body.knowledge || {}
+        if (!k.product_id) return res.status(400).json({ error: 'product_id required' })
+        const existingMap = await listKnowledge(env)
+        const prev = existingMap[k.product_id] || {}
+        const saved = await upsertKnowledge({ ...prev, ...k }, env)
+        return res.status(200).json({ ok: true, knowledge: saved })
+      }
+
+      if (action === 'save_media') {
+        const m = body.media || {}
+        if (!m.id || !m.product_id || !m.category || !m.url) {
+          return res.status(400).json({ error: 'id, product_id, category, and url are required' })
+        }
+        const saved = await upsertMedia({
+          id: String(m.id).trim(),
+          product_id: String(m.product_id).trim(),
+          category: String(m.category).trim(),
+          title: String(m.title || m.category).trim(),
+          url: String(m.url).trim(),
+          caption_en: m.caption_en || null,
+          caption_si: m.caption_si || null,
+          caption_ta: m.caption_ta || null,
+          is_actual_photo: Boolean(m.is_actual_photo),
+          redacted_verified: m.redacted_verified !== false,
+          active: m.active !== false
+        }, env)
+        return res.status(200).json({ ok: true, media: saved })
+      }
+
+      if (action === 'save_settings') {
+        const saved = await saveAutomationSettings(body.settings || {}, env)
+        return res.status(200).json({ ok: true, settings: saved })
+      }
+
+      if (action === 'preview_reply') {
+        const [campaigns, knowledgeMap, mediaLibrary, settings] = await Promise.all([
+          listCampaigns(env),
+          listKnowledge(env),
+          listMedia(env),
+          getAutomationSettings(env)
+        ])
+        const plan = await processSalesTurn({
+          message: {
+            from: '94700000000',
+            text: { body: String(body.text || '').trim() },
+            referral: body.adId ? { source_id: String(body.adId) } : undefined
+          },
+          chat: body.productId ? { active_product_id: body.productId, sales_stage: 'ENGAGED' } : null,
+          campaigns,
+          knowledgeMap,
+          mediaLibrary,
+          settings,
+          apiKey: env.GEMINI_API_KEY
+        })
+        return res.status(200).json({ ok: true, preview: plan })
+      }
+
+      if (action === 'run_followups') {
+        const [due, campaigns, settings] = await Promise.all([
+          listDueFollowups(new Date().toISOString(), env),
+          listCampaigns(env),
+          getAutomationSettings(env)
+        ])
+        const campMap = new Map(campaigns.map(c => [c.id, c]))
+        let sent = 0
+        let cancelled = 0
+        let deferred = 0
+        for (const f of due) {
+          const chat = await getChat(f.phone, env)
+          const camp = campMap.get(f.campaign_id)
+          const check = evaluateFollowupEligibility({ followup: f, chat, campaign: camp, settings })
+          if (!check.allowed) {
+            if (check.deferUntil) {
+              await updateFollowup(f.id, { scheduled_for: check.deferUntil }, env)
+              deferred++
+            } else {
+              await updateFollowup(f.id, { status: 'cancelled', cancel_reason: check.reason }, env)
+              cancelled++
+            }
+            continue
+          }
+          if (!env.WA_PHONE_ID || !env.WA_TOKEN) continue
+          const msgText = getFollowupMessage({ stepType: f.step_type, productId: f.product_id, campaign: camp, lang: f.lang })
+          const payload = check.mode === 'template'
+            ? { messaging_product: 'whatsapp', to: f.phone, type: 'template', template: { name: check.templateName, language: { code: f.lang || 'en' } } }
+            : { messaging_product: 'whatsapp', to: f.phone, type: 'text', text: { body: msgText } }
+          const resp = await fetch(`https://graph.facebook.com/v27.0/${env.WA_PHONE_ID}/messages`, {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${env.WA_TOKEN}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+            signal: AbortSignal.timeout(8000)
+          })
+          if (resp.ok) {
+            sent++
+            await updateFollowup(f.id, { status: 'sent', sent_at: new Date().toISOString() }, env)
+            await recordMessage({ phone: f.phone, direction: 'out', sender: 'followup', body: check.mode === 'template' ? `[Template: ${check.templateName}]` : msgText }, env)
+          } else {
+            await updateFollowup(f.id, { status: 'failed', cancel_reason: `http_${resp.status}` }, env)
+          }
+        }
+        return res.status(200).json({ ok: true, checked: due.length, sent, cancelled, deferred })
       }
 
       if (action === 'add_contact') {
@@ -126,9 +339,11 @@ export default async function handler(req, res) {
         }
         const existing = await getChat(phone, env)
         await upsertChat({
+          ...(existing || {}),
           phone,
           customer_name: customer_name || existing?.customer_name || null,
           stage: existing?.stage || interest,
+          active_product_id: body.interest === 'pinky' ? 'PINKY_CREAM' : 'BRIDAL_COMBO',
           lang,
           ai_paused: existing ? Boolean(existing.ai_paused) : false,
           last_message: existing?.last_message || note,
@@ -146,8 +361,12 @@ export default async function handler(req, res) {
         await upsertChat({
           ...existing,
           stage: optedOut ? 'optout' : 'details',
-          ai_paused: optedOut ? true : false
+          sales_stage: optedOut ? 'OPTED_OUT' : 'ENGAGED',
+          opted_out: optedOut,
+          consent_marketing: !optedOut,
+          ai_paused: optedOut
         }, env)
+        if (optedOut) await cancelPendingFollowups(phone, 'admin_optout', env)
         return res.status(200).json({ ok: true, optedOut })
       }
 
@@ -166,12 +385,8 @@ export default async function handler(req, res) {
         const textBody = String(body.text || '').trim()
         const staffName = String(body.staffName || 'Promo Broadcast').slice(0, 40)
 
-        if (mode === 'template' && !templateName) {
-          return res.status(400).json({ error: 'Enter your approved Meta Template Name' })
-        }
-        if (mode === 'text_24h' && !textBody) {
-          return res.status(400).json({ error: 'Enter a promo message to send' })
-        }
+        if (mode === 'template' && !templateName) return res.status(400).json({ error: 'Enter your approved Meta Template Name' })
+        if (mode === 'text_24h' && !textBody) return res.status(400).json({ error: 'Enter a promo message to send' })
 
         const allChats = await listChats(env)
         const chatMap = new Map(allChats.map(c => [c.phone, c]))
@@ -185,12 +400,13 @@ export default async function handler(req, res) {
 
         for (const phone of phones) {
           const chat = chatMap.get(phone)
-          if (chat?.stage === 'optout') {
+          if (chat?.opted_out || chat?.stage === 'optout' || chat?.sales_stage === 'OPTED_OUT') {
             skippedOptOut++
             continue
           }
           if (mode === 'text_24h') {
-            const updatedMs = chat?.updated_at ? Date.parse(chat.updated_at) : 0
+            const lastIn = chat?.last_incoming_at || chat?.updated_at
+            const updatedMs = lastIn ? Date.parse(lastIn) : 0
             if (!updatedMs || now - updatedMs > 23.5 * 3600 * 1000) {
               skippedWindow++
               continue
@@ -201,47 +417,25 @@ export default async function handler(req, res) {
           let logText
           if (mode === 'template') {
             const components = []
-            if (headerImageUrl) {
-              components.push({
-                type: 'header',
-                parameters: [{ type: 'image', image: { link: headerImageUrl } }]
-              })
-            }
-            if (useNameVar) {
-              components.push({
-                type: 'body',
-                parameters: [{ type: 'text', text: chat?.customer_name || 'Dear' }]
-              })
-            }
+            if (headerImageUrl) components.push({ type: 'header', parameters: [{ type: 'image', image: { link: headerImageUrl } }] })
+            if (useNameVar) components.push({ type: 'body', parameters: [{ type: 'text', text: chat?.customer_name || 'Dear' }] })
             payload = {
               messaging_product: 'whatsapp',
               to: phone,
               type: 'template',
-              template: {
-                name: templateName,
-                language: { code: templateLang },
-                ...(components.length ? { components } : {})
-              }
+              template: { name: templateName, language: { code: templateLang }, ...(components.length ? { components } : {}) }
             }
             logText = `[Template: ${templateName} (${templateLang})]`
           } else {
             const personalized = textBody.replace(/\{\{name\}\}/gi, chat?.customer_name || 'Dear')
-            payload = {
-              messaging_product: 'whatsapp',
-              to: phone,
-              type: 'text',
-              text: { body: personalized }
-            }
+            payload = { messaging_product: 'whatsapp', to: phone, type: 'text', text: { body: personalized } }
             logText = personalized
           }
 
           try {
             const resp = await fetch(`https://graph.facebook.com/v27.0/${env.WA_PHONE_ID}/messages`, {
               method: 'POST',
-              headers: {
-                Authorization: `Bearer ${env.WA_TOKEN}`,
-                'Content-Type': 'application/json'
-              },
+              headers: { Authorization: `Bearer ${env.WA_TOKEN}`, 'Content-Type': 'application/json' },
               body: JSON.stringify(payload),
               signal: AbortSignal.timeout(8000)
             })
@@ -252,13 +446,12 @@ export default async function handler(req, res) {
               continue
             }
             sent++
-            await recordMessage({ phone, direction: 'out', sender: staffName, body: logText }, env)
+            await recordMessage({ wa_message_id: data?.messages?.[0]?.id || null, phone, direction: 'out', sender: staffName, body: logText }, env)
           } catch (err) {
             failed++
             if (errors.length < 5) errors.push(`${phone}: ${err?.message || 'network error'}`)
           }
         }
-
         return res.status(200).json({ ok: true, sent, skippedOptOut, skippedWindow, failed, errors })
       }
 

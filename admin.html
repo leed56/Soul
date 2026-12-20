@@ -316,6 +316,15 @@
             <i data-lucide="users" class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-brand-goldDark shrink-0"></i>
             <span>Contacts (<span id="tabCountContacts">0</span>)</span>
           </button>
+
+          <button 
+            id="tabBtnSales" 
+            onclick="switchTab('sales')" 
+            class="px-3 sm:px-4 py-2.5 rounded-xl font-bold text-[11px] sm:text-xs tracking-wide uppercase transition flex items-center justify-center gap-1.5 bg-white text-gray-600 hover:text-brand-dark border border-gray-200 whitespace-nowrap"
+          >
+            <i data-lucide="sparkles" class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-purple-600 shrink-0"></i>
+            <span>AI Sales Studio</span>
+          </button>
         </div>
 
         <!-- Quick actions -->
@@ -467,7 +476,12 @@
             <div id="waMessagesBox" class="flex-1 overflow-y-auto p-3 sm:p-4 space-y-3 bg-[#f6f3ec] custom-scroll">
               <div class="h-full flex items-center justify-center text-xs text-gray-400 text-center px-4">Select a conversation above to read &amp; reply.</div>
             </div>
-            <form onsubmit="sendStaffReply(event)" class="p-2.5 sm:p-3 bg-white border-t border-gray-200 flex items-center gap-2">
+            <div class="px-2.5 pt-2 bg-gray-50 border-t border-gray-200 flex flex-wrap gap-1.5 text-[10px]">
+              <button type="button" onclick="insertQuickReply('en')" class="px-2 py-1 rounded-lg bg-white border border-gray-200 hover:border-brand-gold font-semibold text-gray-700">⚡ Quick EN</button>
+              <button type="button" onclick="insertQuickReply('si')" class="px-2 py-1 rounded-lg bg-white border border-gray-200 hover:border-brand-gold font-semibold text-gray-700">⚡ Quick සිංහල</button>
+              <button type="button" onclick="insertQuickReply('ta')" class="px-2 py-1 rounded-lg bg-white border border-gray-200 hover:border-brand-gold font-semibold text-gray-700">⚡ Quick தமிழ்</button>
+            </div>
+            <form onsubmit="sendStaffReply(event)" class="p-2.5 sm:p-3 bg-white border-t border-gray-100 flex items-center gap-2">
               <input type="text" id="waReplyInput" disabled placeholder="Type a WhatsApp reply..." class="flex-1 min-w-0 px-3 sm:px-4 py-2.5 text-sm sm:text-xs rounded-xl border border-gray-300 bg-gray-50 focus:outline-none focus:border-brand-gold disabled:opacity-50">
               <button type="submit" id="waReplySendBtn" disabled class="shrink-0 bg-[#25D366] hover:bg-[#1ebe5a] text-white font-bold text-xs px-4 sm:px-5 py-2.5 rounded-xl transition disabled:opacity-40">Send</button>
             </form>
@@ -495,6 +509,118 @@
                 <tr><td colspan="5" class="p-6 text-center text-gray-400">No cloud orders yet.</td></tr>
               </tbody>
             </table>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ==================== TAB 5: AI SALES STUDIO (CAMPAIGNS, KNOWLEDGE, ANALYTICS, SETTINGS) ==================== -->
+      <div id="tabContentSales" class="hidden space-y-6">
+
+        <!-- Analytics & ROAS Overview -->
+        <div class="grid grid-cols-2 md:grid-cols-5 gap-3">
+          <div class="bg-white rounded-2xl p-3.5 border border-gray-200 shadow-sm">
+            <p class="text-[10px] font-bold uppercase text-gray-500">Unique Leads</p>
+            <h4 id="anUniqueLeads" class="font-serif text-xl font-bold text-brand-dark mt-0.5">0</h4>
+            <p id="anLangSplit" class="text-[10px] text-gray-500 mt-0.5">EN:0 • SI:0 • TA:0</p>
+          </div>
+          <div class="bg-white rounded-2xl p-3.5 border border-gray-200 shadow-sm">
+            <p class="text-[10px] font-bold uppercase text-emerald-700">Confirmed Orders</p>
+            <h4 id="anConfirmedOrders" class="font-serif text-xl font-bold text-emerald-700 mt-0.5">0</h4>
+            <p id="anDeliveredOrders" class="text-[10px] text-gray-500 mt-0.5">Delivered: 0</p>
+          </div>
+          <div class="bg-white rounded-2xl p-3.5 border border-gray-200 shadow-sm">
+            <p class="text-[10px] font-bold uppercase text-brand-goldDark">Gross Sales</p>
+            <h4 id="anGrossSales" class="font-serif text-lg font-bold text-brand-dark mt-0.5">Rs. 0</h4>
+            <p id="anDeliveredRev" class="text-[10px] text-gray-500 mt-0.5">Delivered: Rs. 0</p>
+          </div>
+          <div class="bg-white rounded-2xl p-3.5 border border-gray-200 shadow-sm">
+            <p class="text-[10px] font-bold uppercase text-purple-700">ROAS / Cost</p>
+            <h4 id="anRoas" class="font-serif text-xl font-bold text-purple-700 mt-0.5">—</h4>
+            <p id="anCpl" class="text-[10px] text-gray-500 mt-0.5">CPL: — • CPO: —</p>
+          </div>
+          <div class="bg-white rounded-2xl p-3.5 border border-gray-200 shadow-sm col-span-2 md:col-span-1">
+            <p class="text-[10px] font-bold uppercase text-gray-500">AI &amp; Handovers</p>
+            <h4 id="anApiUsage" class="font-serif text-base font-bold text-brand-dark mt-0.5">0 AI / 0 WA</h4>
+            <p id="anHandovers" class="text-[10px] text-amber-700 mt-0.5">Handovers: 0</p>
+          </div>
+        </div>
+
+        <!-- Campaign Management (DB-Driven Prices, Gifts, Stock, Ad IDs, Spend) -->
+        <div class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+          <div class="p-4 bg-brand-emerald text-white flex items-center justify-between">
+            <h4 class="font-serif font-bold text-sm">Campaign Management (Live Database Offers)</h4>
+            <span class="text-[11px] text-brand-goldLight">Changes apply immediately to WhatsApp AI</span>
+          </div>
+          <div id="salesCampaignsGrid" class="p-4 grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
+            <div class="text-gray-400">Connect Cloud Inbox passcode to manage campaigns.</div>
+          </div>
+        </div>
+
+        <!-- Live Multilingual Simulator + Automation Settings -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <!-- Simulator -->
+          <div class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden flex flex-col">
+            <div class="p-4 bg-brand-emerald text-white flex items-center justify-between">
+              <h4 class="font-serif font-bold text-sm">Multilingual AI Reply Preview</h4>
+              <span class="text-[10px] text-brand-goldLight">Safe test — sends 0 real messages</span>
+            </div>
+            <form onsubmit="runReplyPreview(event)" class="p-4 space-y-3 text-xs">
+              <div class="grid grid-cols-2 gap-2">
+                <select id="simProduct" class="px-3 py-2 rounded-xl border border-gray-200 bg-gray-50">
+                  <option value="BRIDAL_COMBO">Context: Bridal Combo</option>
+                  <option value="PINKY_CREAM">Context: Pinky Cream (40g)</option>
+                </select>
+                <input type="text" id="simAdId" placeholder="Optional Ad ID" class="px-3 py-2 rounded-xl border border-gray-200 bg-gray-50">
+              </div>
+              <div class="flex gap-2">
+                <input type="text" id="simInput" required placeholder="Try: mek kyda / ithu ewlwu / price eka kyda delivery free da" class="flex-1 px-3 py-2 rounded-xl border border-gray-200 bg-gray-50">
+                <button type="submit" class="gold-gradient-btn text-brand-dark font-bold px-4 py-2 rounded-xl shadow shrink-0">Test</button>
+              </div>
+              <div id="simOutput" class="p-3 rounded-xl bg-gray-50 border border-gray-200 min-h-[110px] whitespace-pre-wrap text-gray-700">Enter a Singlish, Tamilish, Sinhala, Tamil, or English message above to preview the exact bot response.</div>
+            </form>
+          </div>
+
+          <!-- Automation Settings & Follow-up Runner -->
+          <div class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden flex flex-col">
+            <div class="p-4 bg-brand-emerald text-white flex items-center justify-between">
+              <h4 class="font-serif font-bold text-sm">Automation &amp; Follow-up Settings</h4>
+              <button type="button" onclick="triggerFollowupsNow()" class="px-2.5 py-1 rounded-lg bg-brand-gold text-brand-dark font-bold text-[10px]">Run Due Follow-ups</button>
+            </div>
+            <form onsubmit="saveSalesSettings(event)" class="p-4 space-y-3 text-xs">
+              <div class="grid grid-cols-2 gap-3">
+                <label class="flex items-center gap-2 font-semibold"><input type="checkbox" id="setAiEnabled" class="rounded"> Global AI Enabled</label>
+                <label class="flex items-center gap-2 font-semibold"><input type="checkbox" id="setCodEnabled" class="rounded"> Cash on Delivery (COD)</label>
+                <label class="flex items-center gap-2 font-semibold"><input type="checkbox" id="setFollowupEnabled" class="rounded"> Auto Follow-ups Enabled</label>
+                <label class="flex items-center gap-2 font-semibold"><input type="checkbox" id="setMediaEnabled" class="rounded"> Smart Product Photos</label>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-[10px] font-bold text-gray-500 uppercase mb-1">Quiet Hours Start (SL)</label>
+                  <input type="text" id="setQuietStart" placeholder="22:00" class="w-full px-3 py-2 rounded-xl border border-gray-200 bg-gray-50">
+                </div>
+                <div>
+                  <label class="block text-[10px] font-bold text-gray-500 uppercase mb-1">Quiet Hours End (SL)</label>
+                  <input type="text" id="setQuietEnd" placeholder="07:30" class="w-full px-3 py-2 rounded-xl border border-gray-200 bg-gray-50">
+                </div>
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold text-gray-500 uppercase mb-1">Approved 48h Meta Template Name (Optional)</label>
+                <input type="text" id="setMarketingTpl" placeholder="e.g. soulmate_followup_offer" class="w-full px-3 py-2 rounded-xl border border-gray-200 bg-gray-50">
+              </div>
+              <button type="submit" class="w-full bg-brand-emerald hover:bg-brand-forest text-white font-bold py-2.5 rounded-xl transition">Save Automation Settings</button>
+            </form>
+          </div>
+        </div>
+
+        <!-- Verified Product Knowledge Base -->
+        <div class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+          <div class="p-4 bg-brand-emerald text-white flex items-center justify-between">
+            <h4 class="font-serif font-bold text-sm">Verified Product Knowledge &amp; Media Library</h4>
+            <span class="text-[11px] text-brand-goldLight">Grounded facts retrieved by Gemini before replying</span>
+          </div>
+          <div id="salesKnowledgeBox" class="p-4 grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
+            <div class="text-gray-400">Connect Cloud Inbox passcode to edit knowledge &amp; media.</div>
           </div>
         </div>
 
@@ -1138,7 +1264,8 @@
         products: [document.getElementById('tabBtnProducts'), document.getElementById('tabContentProducts')],
         categories: [document.getElementById('tabBtnCategories'), document.getElementById('tabContentCategories')],
         inbox: [document.getElementById('tabBtnInbox'), document.getElementById('tabContentInbox')],
-        contacts: [document.getElementById('tabBtnContacts'), document.getElementById('tabContentContacts')]
+        contacts: [document.getElementById('tabBtnContacts'), document.getElementById('tabContentContacts')],
+        sales: [document.getElementById('tabBtnSales'), document.getElementById('tabContentSales')]
       };
       const activeCls = 'px-3 sm:px-4 py-2.5 rounded-xl font-bold text-[11px] sm:text-xs tracking-wide uppercase transition flex items-center justify-center gap-1.5 bg-brand-emerald text-white shadow whitespace-nowrap';
       const idleCls = 'px-3 sm:px-4 py-2.5 rounded-xl font-bold text-[11px] sm:text-xs tracking-wide uppercase transition flex items-center justify-center gap-1.5 bg-white text-gray-600 hover:text-brand-dark border border-gray-200 whitespace-nowrap';
@@ -1147,14 +1274,20 @@
         btn.className = key === tabName ? activeCls : idleCls;
         content.classList.toggle('hidden', key !== tabName);
       }
-      if (tabName === 'inbox' || tabName === 'contacts') initCloudInboxTab();
+      if (tabName === 'inbox' || tabName === 'contacts' || tabName === 'sales') initCloudInboxTab();
       if (tabName === 'contacts') renderCrmContacts();
+      if (tabName === 'sales') renderSalesStudio();
       lucide.createIcons();
     };
 
     // ==================== 100% CLOUD WHATSAPP INBOX LOGIC ====================
     let waChats = [];
     let waOrders = [];
+    let waCampaigns = [];
+    let waKnowledge = {};
+    let waMedia = [];
+    let waSettings = {};
+    let waAnalytics = {};
     let waSelectedPhone = null;
     let waPollTimer = null;
 
@@ -1202,6 +1335,11 @@
         const data = await r.json();
         waChats = data.chats || [];
         waOrders = data.orders || [];
+        waCampaigns = data.campaigns || [];
+        waKnowledge = data.knowledge || {};
+        waMedia = data.media || [];
+        waSettings = data.settings || {};
+        waAnalytics = data.analytics || {};
         const badge = document.getElementById('waDbBadge');
         badge.textContent = data.dbConnected ? '● Cloud DB Live (Supabase)' : '● Connected (Memory Mode)';
         badge.className = data.dbConnected
@@ -1210,6 +1348,7 @@
         renderWaChatList();
         renderWaOrders();
         renderCrmContacts();
+        renderSalesStudio();
         if (waSelectedPhone) loadWaMessages(waSelectedPhone, true);
       } catch (e) {
         if (!silent) showToast('Failed to load Cloud Inbox.', 'error');
@@ -1262,7 +1401,7 @@
       const pass = getWaPasscode();
       const chat = waChats.find(c => c.phone === phone);
       document.getElementById('waActiveTitle').textContent = chat?.customer_name ? `${chat.customer_name} (+${phone})` : `+${phone}`;
-      document.getElementById('waActiveSub').textContent = `Stage: ${chat?.stage || 'details'} • Language: ${(chat?.lang || 'en').toUpperCase()}`;
+      document.getElementById('waActiveSub').textContent = `Stage: ${chat?.sales_stage || chat?.stage || 'details'} • Product: ${chat?.active_product_id || 'General'} • Lang: ${(chat?.preferred_language || chat?.lang || 'en').toUpperCase()}${chat?.initial_ad_id ? ' • Ad: ' + chat.initial_ad_id : ''}`;
       const toggleBtn = document.getElementById('waToggleAiBtn');
       toggleBtn.classList.remove('hidden');
       toggleBtn.textContent = chat?.ai_paused ? 'Resume AI Bot' : 'Pause AI (Take Over)';
@@ -1355,7 +1494,7 @@
             <td class="p-3 text-gray-700">${escHtml(o.details)}</td>
             <td class="p-3">
               <select onchange="changeWaOrderStatus('${escHtml(o.id)}', this.value)" class="px-2 py-1 rounded-lg border border-gray-300 text-xs font-semibold bg-white">
-                ${['new', 'confirmed', 'dispatched', 'cancelled'].map(st => `<option value="${st}" ${o.status === st ? 'selected' : ''}>${st.toUpperCase()}</option>`).join('')}
+                ${['new', 'pending_confirmation', 'confirmed', 'packing', 'dispatched', 'delivered', 'cancelled', 'returned'].map(st => `<option value="${st}" ${o.status === st ? 'selected' : ''}>${st.replace('_', ' ').toUpperCase()}</option>`).join('')}
               </select>
             </td>
           </tr>`;
@@ -1673,6 +1812,199 @@
       } finally {
         btn.disabled = false;
       }
+    };
+
+    // ==================== AI SALES STUDIO (CAMPAIGNS, KNOWLEDGE, SIMULATOR, ANALYTICS, SETTINGS) ====================
+    window.insertQuickReply = function(lang) {
+      const input = document.getElementById('waReplyInput');
+      if (!input || input.disabled) return;
+      const presets = {
+        en: 'Hi dear! 🌸 Thank you for messaging AM Soul Mate. Please share your name & delivery address (with town) to confirm your FREE COD order!',
+        si: 'හෙලෝ dear! 🌸 AM Soul Mate වෙත පණිවිඩයක් එවූවාට ස්තුතියි. නොමිලේ COD ඇණවුම තහවුරු කිරීමට ඔබේ නම සහ නගරය ඇතුළු සම්පූර්ණ ලිපිනය එවන්න!',
+        ta: 'வணக்கம் dear! 🌸 AM Soul Mate-ஐ தொடர்பு கொண்டதற்கு நன்றி. இலவச COD ஆர்டரை உறுதி செய்ய உங்கள் பெயர் மற்றும் நகரத்துடன் முழு முகவரியை அனுப்புங்கள்!'
+      };
+      input.value = presets[lang] || presets.en;
+      input.focus();
+    };
+
+    window.renderSalesStudio = function() {
+      const an = waAnalytics || {};
+      const el = id => document.getElementById(id);
+      if (el('anUniqueLeads')) {
+        el('anUniqueLeads').textContent = an.uniqueCustomers || 0;
+        const l = an.leadsByLang || {};
+        el('anLangSplit').textContent = `EN:${l.en || 0} • SI:${l.si || 0} • TA:${l.ta || 0}`;
+        el('anConfirmedOrders').textContent = an.confirmedOrders || 0;
+        el('anDeliveredOrders').textContent = `Delivered: ${an.deliveredOrders || 0} • Cancelled: ${an.cancelledOrders || 0}`;
+        el('anGrossSales').textContent = `Rs. ${Number(an.grossSales || 0).toLocaleString()}`;
+        el('anDeliveredRev').textContent = `Delivered: Rs. ${Number(an.deliveredRevenue || 0).toLocaleString()}`;
+        el('anRoas').textContent = an.roas ? `${an.roas}x` : '—';
+        el('anCpl').textContent = `CPL: ${an.costPerLeadLkr ? 'Rs.' + an.costPerLeadLkr : '—'} • CPO: ${an.costPerOrderLkr ? 'Rs.' + an.costPerOrderLkr : '—'}`;
+        el('anApiUsage').textContent = `${an.geminiCalls || 0} AI / ${an.waSends || 0} WA`;
+        el('anHandovers').textContent = `Handovers: ${an.handovers || 0} • Opt-out: ${an.optedOut || 0}`;
+      }
+
+      const cGrid = el('salesCampaignsGrid');
+      if (cGrid && waCampaigns.length) {
+        cGrid.innerHTML = waCampaigns.map(c => `
+          <form onsubmit="saveSalesCampaign(event, '${escHtml(c.id)}')" class="p-4 rounded-xl border border-gray-200 bg-gray-50/70 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <div class="font-serif font-bold text-sm text-brand-dark">${escHtml(c.name)}</div>
+                <div class="text-[10px] text-gray-500">Product ID: ${escHtml(c.product_id)}</div>
+              </div>
+              <label class="text-[11px] font-bold flex items-center gap-1"><input type="checkbox" name="active" ${c.active !== false ? 'checked' : ''}> Active</label>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[10px] font-bold text-gray-500 uppercase">Selling Price (LKR)</label>
+                <input type="number" name="selling_price" value="${Number(c.selling_price || 0)}" class="w-full px-2.5 py-1.5 rounded-lg border border-gray-200 bg-white">
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold text-gray-500 uppercase">Ad Spend (LKR)</label>
+                <input type="number" name="ad_spend_lkr" value="${Number(c.ad_spend_lkr || 0)}" class="w-full px-2.5 py-1.5 rounded-lg border border-gray-200 bg-white">
+              </div>
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-gray-500 uppercase">Complimentary Gift (blank = none)</label>
+              <input type="text" name="complimentary_gift" value="${escHtml(c.complimentary_gift || '')}" placeholder="None" class="w-full px-2.5 py-1.5 rounded-lg border border-gray-200 bg-white">
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-gray-500 uppercase">Meta Ad IDs (comma-separated)</label>
+              <input type="text" name="ad_ids" value="${escHtml((c.ad_ids || []).join(', '))}" class="w-full px-2.5 py-1.5 rounded-lg border border-gray-200 bg-white">
+            </div>
+            <div class="flex flex-wrap gap-3 text-[11px] font-semibold">
+              <label class="flex items-center gap-1"><input type="checkbox" name="free_delivery" ${c.free_delivery !== false ? 'checked' : ''}> Free Delivery</label>
+              <label class="flex items-center gap-1"><input type="checkbox" name="in_stock" ${c.in_stock !== false ? 'checked' : ''}> In Stock</label>
+              <label class="flex items-center gap-1"><input type="checkbox" name="ai_enabled" ${c.ai_enabled !== false ? 'checked' : ''}> AI Enabled</label>
+            </div>
+            <button type="submit" class="w-full bg-brand-emerald hover:bg-brand-forest text-white font-bold py-2 rounded-lg transition">Save Campaign</button>
+          </form>
+        `).join('');
+      }
+
+      if (el('setAiEnabled') && waSettings) {
+        el('setAiEnabled').checked = waSettings.ai_enabled !== false;
+        el('setCodEnabled').checked = waSettings.cod_enabled !== false;
+        el('setFollowupEnabled').checked = waSettings.followup_enabled !== false;
+        el('setMediaEnabled').checked = waSettings.send_media_enabled !== false;
+        el('setQuietStart').value = waSettings.quiet_hours_start || '22:00';
+        el('setQuietEnd').value = waSettings.quiet_hours_end || '07:30';
+        el('setMarketingTpl').value = waSettings.approved_marketing_template || '';
+      }
+
+      const kBox = el('salesKnowledgeBox');
+      if (kBox && Object.keys(waKnowledge || {}).length) {
+        kBox.innerHTML = Object.values(waKnowledge).map(k => `
+          <form onsubmit="saveSalesKnowledge(event, '${escHtml(k.product_id)}')" class="p-4 rounded-xl border border-gray-200 bg-gray-50/70 space-y-2">
+            <div class="font-serif font-bold text-sm text-brand-dark">${escHtml(k.product_id)} — ${escHtml(k.size_info || '')}</div>
+            <div>
+              <label class="block text-[10px] font-bold text-gray-500 uppercase">Verified Ingredients</label>
+              <textarea name="ingredients" rows="2" class="w-full px-2.5 py-1.5 rounded-lg border border-gray-200 bg-white">${escHtml(k.ingredients || '')}</textarea>
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-gray-500 uppercase">Approved Usage (English)</label>
+              <textarea name="usage_en" rows="2" class="w-full px-2.5 py-1.5 rounded-lg border border-gray-200 bg-white">${escHtml(k.usage_instructions?.en || '')}</textarea>
+            </div>
+            <button type="submit" class="bg-brand-emerald hover:bg-brand-forest text-white font-bold px-4 py-1.5 rounded-lg">Save Knowledge</button>
+          </form>
+        `).join('');
+      }
+    };
+
+    window.saveSalesCampaign = async function(e, id) {
+      e.preventDefault();
+      const f = e.target;
+      const orig = waCampaigns.find(c => c.id === id) || { id, product_id: 'BRIDAL_COMBO' };
+      const campaign = {
+        ...orig,
+        selling_price: Number(f.selling_price.value || 0),
+        ad_spend_lkr: Number(f.ad_spend_lkr.value || 0),
+        complimentary_gift: f.complimentary_gift.value.trim() || null,
+        ad_ids: f.ad_ids.value.split(',').map(s => s.trim()).filter(Boolean),
+        free_delivery: f.free_delivery.checked,
+        in_stock: f.in_stock.checked,
+        active: f.active.checked,
+        ai_enabled: f.ai_enabled.checked
+      };
+      const r = await fetch('/api/inbox', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + getWaPasscode(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'save_campaign', campaign })
+      });
+      if (r.ok) { showToast('Campaign saved to Supabase!', 'success'); refreshCloudInbox(true); }
+      else showToast('Failed to save campaign.', 'error');
+    };
+
+    window.saveSalesKnowledge = async function(e, productId) {
+      e.preventDefault();
+      const f = e.target;
+      const orig = waKnowledge[productId] || { product_id: productId };
+      const knowledge = {
+        ...orig,
+        ingredients: f.ingredients.value.trim(),
+        usage_instructions: { ...(orig.usage_instructions || {}), en: f.usage_en.value.trim() }
+      };
+      const r = await fetch('/api/inbox', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + getWaPasscode(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'save_knowledge', knowledge })
+      });
+      if (r.ok) { showToast('Knowledge base updated!', 'success'); refreshCloudInbox(true); }
+      else showToast('Failed to save knowledge.', 'error');
+    };
+
+    window.saveSalesSettings = async function(e) {
+      e.preventDefault();
+      const settings = {
+        ...waSettings,
+        ai_enabled: document.getElementById('setAiEnabled').checked,
+        cod_enabled: document.getElementById('setCodEnabled').checked,
+        followup_enabled: document.getElementById('setFollowupEnabled').checked,
+        send_media_enabled: document.getElementById('setMediaEnabled').checked,
+        quiet_hours_start: document.getElementById('setQuietStart').value.trim() || '22:00',
+        quiet_hours_end: document.getElementById('setQuietEnd').value.trim() || '07:30',
+        approved_marketing_template: document.getElementById('setMarketingTpl').value.trim()
+      };
+      const r = await fetch('/api/inbox', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + getWaPasscode(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'save_settings', settings })
+      });
+      if (r.ok) { showToast('Automation settings saved!', 'success'); refreshCloudInbox(true); }
+      else showToast('Failed to save settings.', 'error');
+    };
+
+    window.runReplyPreview = async function(e) {
+      e.preventDefault();
+      const out = document.getElementById('simOutput');
+      out.textContent = 'Testing hybrid engine...';
+      const r = await fetch('/api/inbox', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + getWaPasscode(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'preview_reply',
+          text: document.getElementById('simInput').value.trim(),
+          productId: document.getElementById('simProduct').value,
+          adId: document.getElementById('simAdId').value.trim() || null
+        })
+      });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) { out.textContent = 'Error: ' + (data.error || r.status); return; }
+      const p = data.preview || {};
+      const btns = (p.buttons || []).map(b => `[${b.title}]`).join('  ');
+      out.textContent = `Stage: ${p.chatPatch?.sales_stage} | Lang: ${p.chatPatch?.detected_language} (${p.chatPatch?.preferred_script}) | Intents: ${(p.intents || []).join(', ')} | AI Used: ${p.aiUsed ? 'Gemini' : 'Deterministic (0 cost)'}\n\n${p.text || ''}${btns ? '\n\nButtons: ' + btns : ''}${p.media ? '\nMedia: ' + p.media.category : ''}`;
+    };
+
+    window.triggerFollowupsNow = async function() {
+      const r = await fetch('/api/inbox', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + getWaPasscode(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'run_followups' })
+      });
+      const d = await r.json().catch(() => ({}));
+      if (r.ok) showToast(`Follow-ups checked: ${d.checked} • Sent: ${d.sent} • Cancelled: ${d.cancelled} • Deferred: ${d.deferred}`, 'info');
+      else showToast(d.error || 'Failed to run follow-ups', 'error');
     };
 
     // Render Category Dropdowns
