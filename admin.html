@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" class="scroll-smooth">
+<html lang="en" class="scroll-smooth overflow-x-hidden">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -69,7 +69,7 @@
   </style>
 </head>
 
-<body class="bg-[#081710] text-gray-800 font-sans antialiased min-h-screen flex flex-col">
+<body class="bg-[#081710] text-gray-800 font-sans antialiased min-h-screen flex flex-col overflow-x-hidden max-w-full">
 
   <!-- ==================== TOAST NOTIFICATION CONTAINER ==================== -->
   <div id="toastContainer" class="fixed top-5 right-5 z-[100] flex flex-col gap-2 pointer-events-none"></div>
@@ -153,35 +153,36 @@
   </div>
 
   <!-- ==================== MAIN ADMIN DASHBOARD ==================== -->
-  <div id="adminDashboard" class="hidden min-h-screen flex flex-col bg-[#f8f5ee]">
+  <div id="adminDashboard" class="hidden min-h-screen w-full max-w-full overflow-x-hidden flex flex-col bg-[#f8f5ee]">
     
     <!-- Top Navigation Header (Clean, Non-overlapping) -->
     <header class="bg-brand-emerald text-white border-b border-brand-forest shadow-md">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex items-center justify-between">
+      <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-3 sm:py-3.5 flex items-center justify-between gap-2">
         
         <!-- Brand & Title -->
-        <div class="flex items-center gap-3">
-          <div class="h-11 w-11 rounded-xl bg-[#081710] border border-brand-gold/40 p-1 flex items-center justify-center shadow overflow-hidden">
+        <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
+          <div class="h-10 w-10 sm:h-11 sm:w-11 shrink-0 rounded-xl bg-[#081710] border border-brand-gold/40 p-1 flex items-center justify-center shadow overflow-hidden">
             <img src="logo.png" alt="AM Soul Mate" class="h-full w-full object-contain">
           </div>
-          <div>
-            <div class="flex items-center gap-2">
-              <span class="font-serif font-bold text-lg leading-none text-white">AM Soul Mate</span>
-              <span class="bg-brand-gold/20 text-brand-gold text-[10px] font-bold px-2 py-0.5 rounded-full border border-brand-gold/40 uppercase">Admin Portal</span>
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+              <span class="font-serif font-bold text-base sm:text-lg leading-none text-white truncate">AM Soul Mate</span>
+              <span class="bg-brand-gold/20 text-brand-gold text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full border border-brand-gold/40 uppercase shrink-0">Admin</span>
             </div>
-            <p class="text-[11px] text-emerald-200/80 mt-0.5">Product Catalog &amp; Category Manager</p>
+            <p class="text-[11px] text-emerald-200/80 mt-0.5 truncate">Catalog &amp; Cloud WhatsApp</p>
           </div>
         </div>
 
         <!-- Right Side Nav Actions -->
-        <div class="flex items-center gap-3 sm:gap-4">
+        <div class="flex items-center gap-1.5 sm:gap-4 shrink-0">
           <a 
             href="index.html" 
             target="_blank" 
-            class="hidden sm:inline-flex items-center gap-1.5 text-xs text-brand-goldLight hover:text-white bg-brand-forest/60 hover:bg-brand-forest px-3 py-2 rounded-lg border border-brand-gold/30 transition"
+            class="inline-flex items-center gap-1.5 text-xs text-brand-goldLight hover:text-white bg-brand-forest/60 hover:bg-brand-forest px-2.5 sm:px-3 py-2 rounded-lg border border-brand-gold/30 transition"
+            title="View Storefront"
           >
             <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
-            <span>View Storefront</span>
+            <span class="hidden sm:inline">View Storefront</span>
           </a>
 
           <div class="hidden md:flex items-center gap-2 text-xs text-emerald-200 bg-brand-dark/50 px-3 py-1.5 rounded-lg border border-brand-forest">
@@ -191,7 +192,7 @@
 
           <button 
             onclick="handleLogout()" 
-            class="inline-flex items-center gap-1.5 text-xs font-semibold text-red-300 hover:text-white hover:bg-red-900/40 px-3 py-2 rounded-lg transition"
+            class="inline-flex items-center gap-1.5 text-xs font-semibold text-red-300 hover:text-white hover:bg-red-900/40 px-2.5 sm:px-3 py-2 rounded-lg transition"
             title="Log Out"
           >
             <i data-lucide="log-out" class="w-4 h-4"></i>
@@ -203,51 +204,51 @@
     </header>
 
     <!-- Main Content Container -->
-    <div class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-1 space-y-8">
+    <div class="max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-8 flex-1 space-y-4 sm:space-y-8 min-w-0">
       
       <!-- Metrics Overview Cards -->
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-        <div class="bg-white rounded-2xl p-5 border border-gray-200/80 shadow-sm flex items-center justify-between">
-          <div>
-            <p class="text-xs font-semibold uppercase tracking-wider text-gray-500">Total Products</p>
-            <h3 id="statTotalProducts" class="font-serif text-2xl font-bold text-brand-dark mt-1">0</h3>
-            <span class="text-[11px] text-emerald-700 font-medium">In Live Store Catalog</span>
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
+        <div class="bg-white rounded-2xl p-3.5 sm:p-5 border border-gray-200/80 shadow-sm flex items-center justify-between gap-2 min-w-0">
+          <div class="min-w-0">
+            <p class="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500 truncate">Products</p>
+            <h3 id="statTotalProducts" class="font-serif text-xl sm:text-2xl font-bold text-brand-dark mt-0.5 sm:mt-1">0</h3>
+            <span class="text-[10px] sm:text-[11px] text-emerald-700 font-medium block truncate">Live Catalog</span>
           </div>
-          <div class="w-12 h-12 rounded-xl bg-brand-emerald/10 text-brand-emerald flex items-center justify-center">
-            <i data-lucide="package" class="w-6 h-6"></i>
-          </div>
-        </div>
-
-        <div class="bg-white rounded-2xl p-5 border border-gray-200/80 shadow-sm flex items-center justify-between">
-          <div>
-            <p class="text-xs font-semibold uppercase tracking-wider text-gray-500">Categories</p>
-            <h3 id="statTotalCategories" class="font-serif text-2xl font-bold text-brand-dark mt-1">0</h3>
-            <span class="text-[11px] text-brand-goldDark font-medium">Organized Collections</span>
-          </div>
-          <div class="w-12 h-12 rounded-xl bg-amber-50 text-brand-goldDark flex items-center justify-center">
-            <i data-lucide="layers" class="w-6 h-6"></i>
+          <div class="w-9 h-9 sm:w-12 sm:h-12 shrink-0 rounded-xl bg-brand-emerald/10 text-brand-emerald flex items-center justify-center">
+            <i data-lucide="package" class="w-4 h-4 sm:w-6 sm:h-6"></i>
           </div>
         </div>
 
-        <div class="bg-white rounded-2xl p-5 border border-gray-200/80 shadow-sm flex items-center justify-between">
-          <div>
-            <p class="text-xs font-semibold uppercase tracking-wider text-gray-500">Bestsellers</p>
-            <h3 id="statBestsellers" class="font-serif text-2xl font-bold text-brand-dark mt-1">0</h3>
-            <span class="text-[11px] text-purple-700 font-medium">Featured Badges</span>
+        <div class="bg-white rounded-2xl p-3.5 sm:p-5 border border-gray-200/80 shadow-sm flex items-center justify-between gap-2 min-w-0">
+          <div class="min-w-0">
+            <p class="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500 truncate">Categories</p>
+            <h3 id="statTotalCategories" class="font-serif text-xl sm:text-2xl font-bold text-brand-dark mt-0.5 sm:mt-1">0</h3>
+            <span class="text-[10px] sm:text-[11px] text-brand-goldDark font-medium block truncate">Collections</span>
           </div>
-          <div class="w-12 h-12 rounded-xl bg-purple-50 text-purple-700 flex items-center justify-center">
-            <i data-lucide="award" class="w-6 h-6"></i>
+          <div class="w-9 h-9 sm:w-12 sm:h-12 shrink-0 rounded-xl bg-amber-50 text-brand-goldDark flex items-center justify-center">
+            <i data-lucide="layers" class="w-4 h-4 sm:w-6 sm:h-6"></i>
           </div>
         </div>
 
-        <div class="bg-white rounded-2xl p-5 border border-gray-200/80 shadow-sm flex items-center justify-between">
-          <div>
-            <p class="text-xs font-semibold uppercase tracking-wider text-gray-500">WhatsApp Hotline</p>
-            <h3 class="font-sans text-sm font-bold text-brand-dark mt-1">+94 75 677 1358</h3>
-            <span class="text-[11px] text-[#25D366] font-medium">● Orders Connected</span>
+        <div class="bg-white rounded-2xl p-3.5 sm:p-5 border border-gray-200/80 shadow-sm flex items-center justify-between gap-2 min-w-0">
+          <div class="min-w-0">
+            <p class="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500 truncate">Bestsellers</p>
+            <h3 id="statBestsellers" class="font-serif text-xl sm:text-2xl font-bold text-brand-dark mt-0.5 sm:mt-1">0</h3>
+            <span class="text-[10px] sm:text-[11px] text-purple-700 font-medium block truncate">Featured</span>
           </div>
-          <div class="w-12 h-12 rounded-xl bg-green-50 text-[#25D366] flex items-center justify-center">
-            <svg class="w-6 h-6 fill-[#25D366]" viewBox="0 0 24 24">
+          <div class="w-9 h-9 sm:w-12 sm:h-12 shrink-0 rounded-xl bg-purple-50 text-purple-700 flex items-center justify-center">
+            <i data-lucide="award" class="w-4 h-4 sm:w-6 sm:h-6"></i>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-3.5 sm:p-5 border border-gray-200/80 shadow-sm flex items-center justify-between gap-2 min-w-0">
+          <div class="min-w-0">
+            <p class="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-500 truncate">Cloud WA</p>
+            <h3 class="font-sans text-xs sm:text-sm font-bold text-brand-dark mt-0.5 sm:mt-1 whitespace-nowrap">+94 71 123 9355</h3>
+            <span class="text-[10px] sm:text-[11px] text-[#25D366] font-medium block truncate">● Auto-Responder</span>
+          </div>
+          <div class="w-9 h-9 sm:w-12 sm:h-12 shrink-0 rounded-xl bg-green-50 text-[#25D366] flex items-center justify-center">
+            <svg class="w-4 h-4 sm:w-6 sm:h-6 fill-[#25D366]" viewBox="0 0 24 24">
               <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91C2.13 13.66 2.59 15.36 3.45 16.86L2.05 22L7.3 20.62C8.75 21.41 10.38 21.83 12.04 21.83C17.5 21.83 21.95 17.38 21.95 11.92C21.95 9.27 20.92 6.78 19.05 4.91C17.18 3.03 14.69 2 12.04 2M12.05 3.67C14.25 3.67 16.31 4.53 17.87 6.09C19.42 7.65 20.28 9.72 20.28 11.92C20.28 16.46 16.58 20.15 12.04 20.15C10.56 20.15 9.11 19.76 7.85 19.01L7.55 18.83L4.43 19.65L5.26 16.61L5.06 16.29C4.24 14.99 3.8 13.47 3.8 11.91C3.81 7.37 7.5 3.67 12.05 3.67M9.13 7.35C8.95 7.35 8.78 7.37 8.63 7.64C8.48 7.91 7.97 8.4 7.97 9.4C7.97 10.4 8.7 11.37 8.81 11.51C8.91 11.66 10.22 13.68 12.24 14.54C13.91 15.26 14.26 15.11 14.61 15.08C14.96 15.05 15.75 14.61 15.91 14.15C16.08 13.69 16.08 13.3 16.03 13.22C15.98 13.14 15.85 13.09 15.65 13C15.45 12.91 14.47 12.42 14.28 12.35C14.1 12.28 13.97 12.25 13.84 12.44C13.71 12.63 13.33 13.09 13.22 13.22C13.1 13.35 12.99 13.37 12.79 13.27C12.59 13.17 11.75 12.89 10.75 12C9.97 11.31 9.44 10.45 9.29 10.19C9.14 9.94 9.28 9.8 9.38 9.7C9.47 9.61 9.58 9.47 9.68 9.35C9.79 9.24 9.82 9.15 9.89 9.02C9.95 8.88 9.92 8.76 9.87 8.66C9.82 8.56 9.44 7.56 9.26 7.15C9.1 6.75 8.92 6.81 8.79 6.81L8.38 6.81C8.18 6.81 7.96 6.88 7.8 7.06C7.64 7.24 7.15 7.7 7.15 8.65C7.15 9.6 7.84 10.51 7.94 10.65C8.04 10.79 9.29 12.72 11.21 13.55C12.8 14.24 13.13 14.1 13.46 14.07C13.79 14.04 14.54 13.62 14.69 13.19C14.85 12.75 14.85 12.38 14.8 12.3C14.75 12.22 14.63 12.18 14.44 12.09"/>
             </svg>
           </div>
@@ -255,68 +256,68 @@
       </div>
 
       <!-- Store Info Quick Bar (Clean Luxury Card) -->
-      <div class="bg-white rounded-2xl p-4 border border-gray-200/90 shadow-sm flex flex-wrap items-center justify-between gap-4 text-xs">
-        <div class="flex items-center gap-2 text-gray-700">
+      <div class="bg-white rounded-2xl p-3.5 sm:p-4 border border-gray-200/90 shadow-sm grid grid-cols-1 sm:flex sm:flex-wrap items-center justify-between gap-2.5 sm:gap-4 text-xs">
+        <div class="flex items-center gap-2 text-gray-700 min-w-0">
           <i data-lucide="map-pin" class="w-4 h-4 text-brand-goldDark shrink-0"></i>
-          <span class="font-medium">Addalachenai, Sri Lanka</span>
+          <span class="font-medium truncate">Addalachenai, Sri Lanka</span>
         </div>
-        <div class="flex items-center gap-2 text-gray-700">
+        <div class="flex items-center gap-2 text-gray-700 min-w-0">
           <i data-lucide="mail" class="w-4 h-4 text-brand-goldDark shrink-0"></i>
-          <a href="mailto:amsoulmatesoap@gmail.com" class="text-brand-emerald hover:underline font-semibold">amsoulmatesoap@gmail.com</a>
+          <a href="mailto:amsoulmatesoap@gmail.com" class="text-brand-emerald hover:underline font-semibold truncate">amsoulmatesoap@gmail.com</a>
         </div>
-        <div class="flex items-center gap-2 text-gray-700">
+        <div class="flex items-center gap-2 text-gray-700 min-w-0">
           <i data-lucide="instagram" class="w-4 h-4 text-[#E1306C] shrink-0"></i>
-          <a href="https://www.instagram.com/herbal_soulll" target="_blank" rel="noopener noreferrer" class="text-gray-800 hover:text-brand-goldDark font-semibold">@herbal_soulll</a>
+          <a href="https://www.instagram.com/herbal_soulll" target="_blank" rel="noopener noreferrer" class="text-gray-800 hover:text-brand-goldDark font-semibold truncate">@herbal_soulll</a>
         </div>
-        <div class="flex items-center gap-2 text-gray-700">
+        <div class="flex items-center gap-2 text-gray-700 min-w-0">
           <!-- WhatsApp Icon -->
           <svg class="w-4 h-4 fill-[#25D366] shrink-0" viewBox="0 0 24 24">
             <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91C2.13 13.66 2.59 15.36 3.45 16.86L2.05 22L7.3 20.62C8.75 21.41 10.38 21.83 12.04 21.83C17.5 21.83 21.95 17.38 21.95 11.92C21.95 9.27 20.92 6.78 19.05 4.91C17.18 3.03 14.69 2 12.04 2M12.05 3.67C14.25 3.67 16.31 4.53 17.87 6.09C19.42 7.65 20.28 9.72 20.28 11.92C20.28 16.46 16.58 20.15 12.04 20.15C10.56 20.15 9.11 19.76 7.85 19.01L7.55 18.83L4.43 19.65L5.26 16.61L5.06 16.29C4.24 14.99 3.8 13.47 3.8 11.91C3.81 7.37 7.5 3.67 12.05 3.67M9.13 7.35C8.95 7.35 8.78 7.37 8.63 7.64C8.48 7.91 7.97 8.4 7.97 9.4C7.97 10.4 8.7 11.37 8.81 11.51C8.91 11.66 10.22 13.68 12.24 14.54C13.91 15.26 14.26 15.11 14.61 15.08C14.96 15.05 15.75 14.61 15.91 14.15C16.08 13.69 16.08 13.3 16.03 13.22C15.98 13.14 15.85 13.09 15.65 13C15.45 12.91 14.47 12.42 14.28 12.35C14.1 12.28 13.97 12.25 13.84 12.44C13.71 12.63 13.33 13.09 13.22 13.22C13.1 13.35 12.99 13.37 12.79 13.27C12.59 13.17 11.75 12.89 10.75 12C9.97 11.31 9.44 10.45 9.29 10.19C9.14 9.94 9.28 9.8 9.38 9.7C9.47 9.61 9.58 9.47 9.68 9.35C9.79 9.24 9.82 9.15 9.89 9.02C9.95 8.88 9.92 8.76 9.87 8.66C9.82 8.56 9.44 7.56 9.26 7.15C9.1 6.75 8.92 6.81 8.79 6.81L8.38 6.81C8.18 6.81 7.96 6.88 7.8 7.06C7.64 7.24 7.15 7.7 7.15 8.65C7.15 9.6 7.84 10.51 7.94 10.65C8.04 10.79 9.29 12.72 11.21 13.55C12.8 14.24 13.13 14.1 13.46 14.07C13.79 14.04 14.54 13.62 14.69 13.19C14.85 12.75 14.85 12.38 14.8 12.3C14.75 12.22 14.63 12.18 14.44 12.09"/>
           </svg>
-          <span class="font-bold text-gray-900">+94 75 677 1358</span>
+          <span class="font-bold text-gray-900 whitespace-nowrap">+94 71 123 9355</span>
         </div>
       </div>
 
-      <!-- Navigation Tabs (Products vs Categories) -->
-      <div class="flex items-center justify-between border-b border-gray-200 pb-4">
-        <div class="flex space-x-2">
+      <!-- Navigation Tabs (Mobile-First 3-Column Grid -> Desktop Row) -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b border-gray-200 pb-3 sm:pb-4">
+        <div class="grid grid-cols-3 sm:flex sm:items-center gap-2 w-full sm:w-auto">
           <button 
             id="tabBtnProducts" 
             onclick="switchTab('products')" 
-            class="px-5 py-2.5 rounded-xl font-bold text-xs tracking-wider uppercase transition flex items-center gap-2 bg-brand-emerald text-white shadow"
+            class="px-2 sm:px-5 py-2.5 rounded-xl font-bold text-[11px] sm:text-xs tracking-wide sm:tracking-wider uppercase transition flex items-center justify-center gap-1.5 sm:gap-2 bg-brand-emerald text-white shadow whitespace-nowrap"
           >
-            <i data-lucide="package" class="w-4 h-4 text-brand-gold"></i>
-            <span>Products Manager (<span id="tabCountProducts">0</span>)</span>
+            <i data-lucide="package" class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-brand-gold shrink-0"></i>
+            <span>Products <span class="hidden sm:inline">Manager </span>(<span id="tabCountProducts">0</span>)</span>
           </button>
           
           <button 
             id="tabBtnCategories" 
             onclick="switchTab('categories')" 
-            class="px-5 py-2.5 rounded-xl font-bold text-xs tracking-wider uppercase transition flex items-center gap-2 bg-white text-gray-600 hover:text-brand-dark border border-gray-200"
+            class="px-2 sm:px-5 py-2.5 rounded-xl font-bold text-[11px] sm:text-xs tracking-wide sm:tracking-wider uppercase transition flex items-center justify-center gap-1.5 sm:gap-2 bg-white text-gray-600 hover:text-brand-dark border border-gray-200 whitespace-nowrap"
           >
-            <i data-lucide="layers" class="w-4 h-4 text-gray-500"></i>
+            <i data-lucide="layers" class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-gray-500 shrink-0"></i>
             <span>Categories (<span id="tabCountCategories">0</span>)</span>
           </button>
 
           <button 
             id="tabBtnInbox" 
             onclick="switchTab('inbox')" 
-            class="px-5 py-2.5 rounded-xl font-bold text-xs tracking-wider uppercase transition flex items-center gap-2 bg-white text-gray-600 hover:text-brand-dark border border-gray-200"
+            class="px-2 sm:px-5 py-2.5 rounded-xl font-bold text-[11px] sm:text-xs tracking-wide sm:tracking-wider uppercase transition flex items-center justify-center gap-1.5 sm:gap-2 bg-white text-gray-600 hover:text-brand-dark border border-gray-200 whitespace-nowrap"
           >
-            <i data-lucide="message-circle" class="w-4 h-4 text-[#25D366]"></i>
-            <span>WhatsApp Cloud Inbox <span id="tabCountInbox" class="ml-1 px-1.5 py-0.5 rounded-full bg-[#25D366] text-white text-[10px] hidden">0</span></span>
+            <i data-lucide="message-circle" class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#25D366] shrink-0"></i>
+            <span><span class="sm:hidden">WA </span><span class="hidden sm:inline">WhatsApp Cloud </span>Inbox<span id="tabCountInbox" class="ml-1 px-1.5 py-0.5 rounded-full bg-[#25D366] text-white text-[10px] hidden">0</span></span>
           </button>
         </div>
 
         <!-- Quick actions -->
-        <div class="flex items-center gap-2">
+        <div class="flex items-center justify-end gap-2">
           <button 
             onclick="confirmResetDefaults()" 
             class="text-xs text-gray-500 hover:text-red-600 px-3 py-2 rounded-lg border border-gray-200 bg-white hover:bg-red-50 transition flex items-center gap-1.5"
             title="Reset to 22 factory default products"
           >
             <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
-            <span class="hidden sm:inline">Reset Defaults</span>
+            <span>Reset Defaults</span>
           </button>
         </div>
       </div>
@@ -393,14 +394,14 @@
       <div id="tabContentCategories" class="hidden space-y-6">
         
         <!-- Categories Header & Add Button -->
-        <div class="flex items-center justify-between">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h3 class="font-serif text-lg font-bold text-brand-dark">Store Categories</h3>
             <p class="text-xs text-gray-500">Categories define the navigation tabs and filter buttons on the main storefront.</p>
           </div>
           <button 
             onclick="openCategoryModal()" 
-            class="gold-gradient-btn text-brand-dark font-bold text-xs px-5 py-2.5 rounded-xl shadow transition flex items-center gap-2"
+            class="w-full sm:w-auto gold-gradient-btn text-brand-dark font-bold text-xs px-5 py-2.5 rounded-xl shadow transition flex items-center justify-center gap-2 shrink-0"
           >
             <i data-lucide="plus-circle" class="w-4 h-4"></i>
             <span>Add New Category</span>
@@ -418,13 +419,13 @@
       <div id="tabContentInbox" class="hidden space-y-6">
 
         <!-- Passcode & Staff Bar -->
-        <div class="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm flex flex-col md:flex-row items-center justify-between gap-3">
-          <div class="flex flex-wrap items-center gap-2 w-full md:w-auto">
-            <input type="text" id="waStaffName" placeholder="Your name (e.g. Owner / Staff)" class="px-3 py-2 text-xs rounded-xl border border-gray-300 bg-gray-50 focus:outline-none focus:border-brand-gold w-44">
-            <input type="password" id="waInboxPasscode" placeholder="Cloud Inbox Passcode" class="px-3 py-2 text-xs rounded-xl border border-gray-300 bg-gray-50 focus:outline-none focus:border-brand-gold w-52">
-            <button onclick="connectCloudInbox()" class="gold-gradient-btn text-brand-dark font-bold text-xs px-4 py-2 rounded-xl shadow transition">Connect Inbox</button>
+        <div class="bg-white p-3.5 sm:p-4 rounded-2xl border border-gray-200 shadow-sm flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+          <div class="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-2 w-full md:w-auto">
+            <input type="text" id="waStaffName" placeholder="Your name (e.g. Owner / Staff)" class="px-3 py-2.5 sm:py-2 text-sm sm:text-xs rounded-xl border border-gray-300 bg-gray-50 focus:outline-none focus:border-brand-gold w-full sm:w-44">
+            <input type="password" id="waInboxPasscode" placeholder="Cloud Inbox Passcode" class="px-3 py-2.5 sm:py-2 text-sm sm:text-xs rounded-xl border border-gray-300 bg-gray-50 focus:outline-none focus:border-brand-gold w-full sm:w-52">
+            <button onclick="connectCloudInbox()" class="w-full sm:w-auto gold-gradient-btn text-brand-dark font-bold text-xs px-4 py-2.5 sm:py-2 rounded-xl shadow transition">Connect Inbox</button>
           </div>
-          <div class="flex items-center gap-3 text-xs">
+          <div class="flex items-center justify-between md:justify-end gap-3 text-xs">
             <span id="waDbBadge" class="px-2.5 py-1 rounded-full bg-gray-100 text-gray-600 font-semibold">Not Connected</span>
             <button onclick="refreshCloudInbox()" class="px-3 py-1.5 rounded-lg border border-gray-200 hover:bg-gray-50 text-gray-700 font-semibold flex items-center gap-1">
               <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Refresh
@@ -433,9 +434,9 @@
         </div>
 
         <!-- Two-Column Live Chat Inbox -->
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
           <!-- Chat List -->
-          <div class="lg:col-span-4 bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden flex flex-col h-[540px]">
+          <div class="lg:col-span-4 bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden flex flex-col h-[320px] lg:h-[540px]">
             <div class="p-3.5 bg-brand-emerald text-white flex items-center justify-between">
               <span class="font-bold text-xs uppercase tracking-wider">Customer Chats</span>
               <span id="waChatCount" class="text-[11px] text-brand-goldLight">0 chats</span>
@@ -446,20 +447,20 @@
           </div>
 
           <!-- Active Chat Thread -->
-          <div class="lg:col-span-8 bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden flex flex-col h-[540px]">
-            <div class="p-3.5 bg-gray-50 border-b border-gray-200 flex items-center justify-between">
-              <div>
-                <h4 id="waActiveTitle" class="font-bold text-sm text-brand-dark">Select a customer chat</h4>
-                <p id="waActiveSub" class="text-[11px] text-gray-500">Any team member can view history and reply directly on WhatsApp</p>
+          <div id="waThreadCard" class="lg:col-span-8 bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden flex flex-col h-[460px] lg:h-[540px]">
+            <div class="p-3 sm:p-3.5 bg-gray-50 border-b border-gray-200 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <h4 id="waActiveTitle" class="font-bold text-sm text-brand-dark truncate">Select a customer chat</h4>
+                <p id="waActiveSub" class="text-[11px] text-gray-500 truncate">View history &amp; reply directly on WhatsApp</p>
               </div>
-              <button id="waToggleAiBtn" onclick="toggleSelectedAi()" class="hidden px-3 py-1.5 rounded-lg text-xs font-bold border transition"></button>
+              <button id="waToggleAiBtn" onclick="toggleSelectedAi()" class="hidden shrink-0 px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold border transition"></button>
             </div>
-            <div id="waMessagesBox" class="flex-1 overflow-y-auto p-4 space-y-3 bg-[#f6f3ec] custom-scroll">
-              <div class="h-full flex items-center justify-center text-xs text-gray-400">Select a conversation on the left to read &amp; reply.</div>
+            <div id="waMessagesBox" class="flex-1 overflow-y-auto p-3 sm:p-4 space-y-3 bg-[#f6f3ec] custom-scroll">
+              <div class="h-full flex items-center justify-center text-xs text-gray-400 text-center px-4">Select a conversation above to read &amp; reply.</div>
             </div>
-            <form onsubmit="sendStaffReply(event)" class="p-3 bg-white border-t border-gray-200 flex items-center gap-2">
-              <input type="text" id="waReplyInput" disabled placeholder="Type a reply to send directly on WhatsApp (pauses AI for this chat)..." class="flex-1 px-4 py-2.5 text-xs rounded-xl border border-gray-300 bg-gray-50 focus:outline-none focus:border-brand-gold disabled:opacity-50">
-              <button type="submit" id="waReplySendBtn" disabled class="bg-[#25D366] hover:bg-[#1ebe5a] text-white font-bold text-xs px-5 py-2.5 rounded-xl transition disabled:opacity-40">Send</button>
+            <form onsubmit="sendStaffReply(event)" class="p-2.5 sm:p-3 bg-white border-t border-gray-200 flex items-center gap-2">
+              <input type="text" id="waReplyInput" disabled placeholder="Type a WhatsApp reply..." class="flex-1 min-w-0 px-3 sm:px-4 py-2.5 text-sm sm:text-xs rounded-xl border border-gray-300 bg-gray-50 focus:outline-none focus:border-brand-gold disabled:opacity-50">
+              <button type="submit" id="waReplySendBtn" disabled class="shrink-0 bg-[#25D366] hover:bg-[#1ebe5a] text-white font-bold text-xs px-4 sm:px-5 py-2.5 rounded-xl transition disabled:opacity-40">Send</button>
             </form>
           </div>
         </div>
@@ -967,8 +968,8 @@
         categories: [document.getElementById('tabBtnCategories'), document.getElementById('tabContentCategories')],
         inbox: [document.getElementById('tabBtnInbox'), document.getElementById('tabContentInbox')]
       };
-      const activeCls = 'px-5 py-2.5 rounded-xl font-bold text-xs tracking-wider uppercase transition flex items-center gap-2 bg-brand-emerald text-white shadow';
-      const idleCls = 'px-5 py-2.5 rounded-xl font-bold text-xs tracking-wider uppercase transition flex items-center gap-2 bg-white text-gray-600 hover:text-brand-dark border border-gray-200';
+      const activeCls = 'px-2 sm:px-5 py-2.5 rounded-xl font-bold text-[11px] sm:text-xs tracking-wide sm:tracking-wider uppercase transition flex items-center justify-center gap-1.5 sm:gap-2 bg-brand-emerald text-white shadow whitespace-nowrap';
+      const idleCls = 'px-2 sm:px-5 py-2.5 rounded-xl font-bold text-[11px] sm:text-xs tracking-wide sm:tracking-wider uppercase transition flex items-center justify-center gap-1.5 sm:gap-2 bg-white text-gray-600 hover:text-brand-dark border border-gray-200 whitespace-nowrap';
       for (const [key, [btn, content]] of Object.entries(tabs)) {
         if (!btn || !content) continue;
         btn.className = key === tabName ? activeCls : idleCls;
