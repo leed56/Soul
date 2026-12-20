@@ -29,6 +29,27 @@ export function getActionButtons(mode, set = 'offer') {
   const isSi = mode === 'si'
   const isTa = mode === 'ta'
 
+  if (set === 'welcome_picker') {
+    if (isSi) {
+      return [
+        { id: 'pick_bridal', title: 'Bridal Combo' },
+        { id: 'pick_pinky', title: 'Pinky Face Cream' },
+        { id: 'pick_catalog', title: 'සියලු නිෂ්පාදන' }
+      ]
+    }
+    if (isTa) {
+      return [
+        { id: 'pick_bridal', title: 'Bridal Combo' },
+        { id: 'pick_pinky', title: 'Pinky Face Cream' },
+        { id: 'pick_catalog', title: 'அனைத்து பொருட்கள்' }
+      ]
+    }
+    return [
+      { id: 'pick_bridal', title: 'Bridal Combo' },
+      { id: 'pick_pinky', title: 'Pinky Face Cream' },
+      { id: 'pick_catalog', title: 'Other Products' }
+    ]
+  }
   if (set === 'language') {
     return [
       { id: 'lang_en', title: 'English' },
@@ -98,8 +119,18 @@ export function getActionButtons(mode, set = 'offer') {
 }
 
 // Resolve campaign & product from Meta Ad referral, message text, or existing chat
-export function resolveCampaign({ referralAdId, body, chat, campaigns = DEFAULT_CAMPAIGNS }) {
+export function resolveCampaign({ referralAdId, btnId = '', body, chat, campaigns = DEFAULT_CAMPAIGNS }) {
   const list = Array.isArray(campaigns) && campaigns.length ? campaigns : DEFAULT_CAMPAIGNS
+
+  // 0. Explicit product picker button
+  if (btnId === 'pick_bridal') {
+    const bridal = list.find(c => c.product_id === 'BRIDAL_COMBO')
+    if (bridal) return { campaign: bridal, source: 'button_pick' }
+  }
+  if (btnId === 'pick_pinky') {
+    const pinky = list.find(c => c.product_id === 'PINKY_CREAM')
+    if (pinky) return { campaign: pinky, source: 'button_pick' }
+  }
 
   // 1. Exact Meta Ad ID referral match
   if (referralAdId) {
@@ -127,7 +158,7 @@ export function resolveCampaign({ referralAdId, body, chat, campaigns = DEFAULT_
     if (byExisting) return { campaign: byExisting, source: 'conversation_state' }
   }
 
-  // 4. Default to Bridal Combo if nothing specified yet
+  // 4. Default (not yet identified!)
   const fallback = list.find(c => c.product_id === 'BRIDAL_COMBO') || list[0]
   return { campaign: fallback, source: 'default' }
 }
@@ -251,7 +282,7 @@ export async function processSalesTurn({
   const mode = langProfile.response_mode
 
   // 2. Resolve campaign & product (preserving initial_ad_id while allowing switching products!)
-  const { campaign, source: productSource } = resolveCampaign({ referralAdId, body, chat, campaigns })
+  const { campaign, source: productSource } = resolveCampaign({ referralAdId, btnId, body, chat, campaigns })
   const knowledge = knowledgeMap?.[campaign.product_id] || DEFAULT_KNOWLEDGE[campaign.product_id] || DEFAULT_KNOWLEDGE.BRIDAL_COMBO
   const currentStage = chat?.sales_stage || (chat?.stage === 'address' || chat?.stage === 'pinky:address' ? 'COLLECTING_ORDER_DETAILS' : chat?.stage === 'order' ? 'ORDER_CONFIRMED' : chat?.stage === 'manual' ? 'HUMAN_HANDOVER' : 'NEW_LEAD')
   const sentMedia = Array.isArray(chat?.sent_media_categories) ? [...chat.sent_media_categories] : []
@@ -794,30 +825,47 @@ export async function processSalesTurn({
     })
   }
 
-  // 16. First-time Ad Click OR Pure Greeting -> Product-Specific First Response
-  if (productSource === 'ad_referral' || intents.includes('GREETING') || (intents.includes('PRODUCT_INQUIRY') && currentStage === 'NEW_LEAD')) {
-    // If language confidence is very low and no prior language exists, offer 3 language buttons
-    if (!chat?.preferred_language && !chat?.detected_language && langProfile.language_confidence < 0.5 && !referralAdId && !intents.includes('GREETING')) {
-      return respond({
-        text: 'Welcome to AM Soul Mate! 🌸 Please choose your preferred language:\nකරුණාකර ඔබේ භාෂාව තෝරන්න • தயவுசெய்து உங்கள் மொழியைத் தேர்ந்தெடுக்கவும்',
-        buttons: getActionButtons(mode, 'language'),
-        nextStage: 'NEW_LEAD',
-        intents: ['LANGUAGE_SELECTION']
-      })
-    }
-    const headerMedia = selectMediaAsset({
-      productId: campaign.product_id,
-      category: campaign.product_id === 'BRIDAL_COMBO' ? 'BRIDAL_ACTUAL_PRODUCT_PHOTO' : 'PINKY_ACTUAL_PRODUCT_PHOTO',
-      mediaLibrary,
-      sentCategories: sentMedia,
-      settings
+  // 16a. Explicit "Other Products / Catalog" button
+  if (btnId === 'pick_catalog') {
+    return respond({
+      text: pickStyle(mode, {
+        en: `Here are our most popular 100% Sri Lankan herbal skincare products 🌸\n\n• Bridal Combo (5 full-size items + FREE Lip Balm) — Rs. 9,799\n• Pinky Whitening Face Cream (40g) — Rs. 4,800\n• Pure Kumkumadi Serum — Rs. 1,500\n• Hair Growth Combo — Rs. 2,300\n\n🌐 Full catalog: ${settings.website_url}\nWhich product would you like details on?`,
+        si: `අපේ වැඩිම ඉල්ලුමක් ඇති 100% ශ්‍රී ලාංකික හර්බල් නිෂ්පාදන 🌸\n\n• Bridal Combo (නිෂ්පාදන 5 + නොමිලේ Lip Balm) — රු. 9,799\n• Pinky Whitening Face Cream (40g) — රු. 4,800\n• Pure Kumkumadi Serum — රු. 1,500\n• Hair Growth Combo — රු. 2,300\n\n🌐 සියලු නිෂ්පාදන: ${settings.website_url}\nඔබට මොන නිෂ්පාදනය ගැනද විස්තර අවශ්‍ය?`,
+        ta: `எமது பிரபலமான 100% இலங்கை மூலிகை தயாரிப்புகள் 🌸\n\n• Bridal Combo (5 முழு அளவு + இலவச Lip Balm) — Rs. 9,799\n• Pinky Whitening Face Cream (40g) — Rs. 4,800\n• Pure Kumkumadi Serum — Rs. 1,500\n• Hair Growth Combo — Rs. 2,300\n\n🌐 முழு விபரம்: ${settings.website_url}\nஎந்த தயாரிப்பு பற்றி தெரிந்துகொள்ள விரும்புகிறீர்கள்?`
+      }),
+      buttons: getActionButtons(mode, 'welcome_picker'),
+      nextStage: 'ENGAGED',
+      intents: ['PRODUCT_INQUIRY']
     })
+  }
+
+  // 16b. Generic Greeting with NO ad referral & NO product picked -> smart clean welcome (never force Bridal Combo!)
+  if (intents.includes('GREETING') && productSource !== 'ad_referral' && productSource !== 'message_keyword' && productSource !== 'button_pick') {
+    return respond({
+      text: pickStyle(mode, {
+        en: 'Hi! Welcome to AM Soul Mate 🌸\n100% Sri Lankan Herbal Beauty Care.\n\nWhich product can I help you with today?',
+        si: 'ආයුබෝවන්! AM Soul Mate වෙත සාදරයෙන් පිළිගනිමු 🌸\n100% දේශීය හර්බල් බියුටි නිෂ්පාදන.\n\nඅද ඔබට මොන නිෂ්පාදනය ගැනද විස්තර අවශ්‍ය?',
+        singlish: 'Hi! AM Soul Mate ekata sadarayen piliganimu 🌸\n100% Sri Lankan Herbal Beauty Care.\n\nAda oyata mona product eka ganada danaganna one?',
+        ta: 'வணக்கம்! AM Soul Mate-க்கு அன்புடன் வரவேற்கிறோம் 🌸\n100% இலங்கை இயற்கை மூலிகை அழகுப் பராமரிப்பு.\n\nஇன்று எந்த தயாரிப்பு பற்றி உங்களுக்கு உதவலாம்?',
+        tamilish: 'Vanakkam! AM Soul Mate-ku anbudan varaverkirom 🌸\n100% Sri Lankan Herbal Beauty Care.\n\nInniku entha product pathi unga-ku details venum?'
+      }),
+      buttons: getActionButtons(mode, 'welcome_picker'),
+      nextStage: 'NEW_LEAD',
+      intents: ['GREETING']
+    })
+  }
+
+  // 16c. Ad Click, Product Button Pick, or Explicit Product Mention -> Product-Specific First Response
+  if (productSource === 'ad_referral' || productSource === 'button_pick' || (intents.includes('PRODUCT_INQUIRY') && productSource === 'message_keyword')) {
+    const headerMedia = campaign.product_id === 'PINKY_CREAM'
+      ? selectMediaAsset({ productId: 'PINKY_CREAM', category: 'PINKY_ACTUAL_PRODUCT_PHOTO', mediaLibrary, sentCategories: sentMedia, settings })
+      : null
     return respond({
       text: buildFirstOfferText(campaign, mode),
       buttons: getActionButtons(mode, 'offer'),
       media: headerMedia,
       nextStage: 'PRODUCT_PRESENTED',
-      intents: productSource === 'ad_referral' ? ['PRODUCT_INQUIRY'] : intents,
+      intents: ['PRODUCT_INQUIRY'],
       scheduleFollowups: true
     })
   }

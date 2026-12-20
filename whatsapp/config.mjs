@@ -28,7 +28,7 @@ export const DEFAULT_CAMPAIGNS = [
     selling_price: 9799,
     delivery_charge: 0,
     free_delivery: true,
-    complimentary_gift: 'Beetroot & Rose Lip Balm',
+    complimentary_gift: 'Lip Balm',
     in_stock: true,
     cod_enabled: true,
     media_url: 'https://www.amsoulmate.com/images/kumkumadi_serum.jpg',
@@ -66,14 +66,14 @@ export const DEFAULT_KNOWLEDGE = {
       ta: 'பிரைடல் காம்போ (Bridal Combo)',
       tamilish: 'Bridal Combo'
     },
-    size_info: '5 Full-Size Skincare Products + Complimentary Beetroot & Rose Lip Balm',
+    size_info: '5 Full-Size Skincare Products + Complimentary Lip Balm',
     contents: [
       'Rice Water Face Wash',
       'Rose Face Toner',
       'Kumkumadi Thailam Face Serum',
       'Butterfly Pea Glass Skin Gel',
       'Pinky Whitening Face Cream (40g)',
-      'Complimentary Beetroot & Rose Lip Balm'
+      'Complimentary Lip Balm'
     ],
     descriptions: {
       en: 'Complete 5-step Sri Lankan herbal skincare collection crafted to cleanse, hydrate, nourish, and support a soft natural glow for your special day.',
@@ -84,7 +84,7 @@ export const DEFAULT_KNOWLEDGE = {
     },
     ingredients: 'Rice Water extract, Damask Rose Hydrosol, Kashmiri Saffron (Kumkumadi), Butterfly Pea extract, Lotus Petal extract, Rose Hip Oil, Vitamin E, Shea Butter, Beetroot extract.',
     usage_instructions: {
-      en: '☀️ Morning: Wash with Rice Water Face Wash → Spritz Rose Face Toner → Apply Butterfly Pea Glass Skin Gel.\n🌙 Night: Wash → Rose Toner → Gently massage 2–3 drops of Kumkumadi Thailam Serum → Finish with Pinky Whitening Face Cream.\n💋 Apply Beetroot & Rose Lip Balm anytime.',
+      en: '☀️ Morning: Wash with Rice Water Face Wash → Spritz Rose Face Toner → Apply Butterfly Pea Glass Skin Gel.\n🌙 Night: Wash → Rose Toner → Gently massage 2–3 drops of Kumkumadi Thailam Serum → Finish with Pinky Whitening Face Cream.\n💋 Apply Lip Balm anytime.',
       si: '☀️ උදේට: Rice Water Face Wash වලින් මුහුණ සෝදා → Rose Face Toner ගල්වා → Butterfly Pea Gel ගල්වන්න.\n🌙 රෑට: මුහුණ සෝදා → Rose Toner → Kumkumadi Serum බින්දු 2–3ක් මෘදුව සම්බාහනය කර → Pinky Face Cream ගල්වන්න.\n💋 Lip Balm එක ඕනෑම වෙලාවක භාවිත කරන්න.',
       singlish: '☀️ Ude: Rice Water Face Wash walin muna sodala → Rose Face Toner → Butterfly Pea Gel ganna.\n🌙 Raata: Muna sodala → Rose Toner → Kumkumadi Serum drops 2–3k massage karala → Pinky Face Cream ganna.\n💋 Lip Balm eka onama welawaka use karanna puluwan.',
       ta: '☀️ காலை: Rice Water Face Wash கொண்டு கழுவி → Rose Face Toner → Butterfly Pea Gel தடவவும்.\n🌙 இரவு: முகம் கழுவி → Rose Toner → 2–3 துளி Kumkumadi Serum மென்மையாக மசாஜ் செய்து → Pinky Face Cream தடவவும்.\n💋 Lip Balm எப்போது வேண்டுமானாலும் பயன்படுத்தலாம்.',
@@ -179,14 +179,14 @@ export const DEFAULT_MEDIA = [
     id: 'media_bridal_actual',
     product_id: 'BRIDAL_COMBO',
     category: 'BRIDAL_ACTUAL_PRODUCT_PHOTO',
-    title: 'Bridal Combo Product Photo',
-    url: 'https://www.amsoulmate.com/images/kumkumadi_serum.jpg',
+    title: 'Bridal Combo Product Photo (Upload real pack photo in Admin)',
+    url: '',
     caption_en: 'AM Soul Mate Bridal Combo — 100% Sri Lankan Herbal Skincare 🌸',
     caption_si: 'AM Soul Mate බ්‍රයිඩල් කොම්බෝ පැක් එක 🌸',
     caption_ta: 'AM Soul Mate Bridal Combo தொகுப்பு 🌸',
     is_actual_photo: true,
     redacted_verified: true,
-    active: true
+    active: false
   },
   {
     id: 'media_bridal_promo',
@@ -205,11 +205,11 @@ export const DEFAULT_MEDIA = [
     id: 'media_lip_balm',
     product_id: 'BRIDAL_COMBO',
     category: 'FREE_LIP_BALM_IMAGE',
-    title: 'Complimentary Beetroot & Rose Lip Balm',
+    title: 'Complimentary Lip Balm',
     url: 'https://www.amsoulmate.com/images/beetroot_lip_balm.jpg',
-    caption_en: '🎁 Complimentary Beetroot & Rose Lip Balm included FREE with Bridal Combo!',
-    caption_si: '🎁 බ්‍රයිඩල් කොම්බෝ එක සමඟ නොමිලේ ලැබෙන Beetroot & Rose Lip Balm එක!',
-    caption_ta: '🎁 Bridal Combo உடன் இலவசமாக கிடைக்கும் Beetroot & Rose Lip Balm!',
+    caption_en: '🎁 Complimentary Lip Balm included FREE with Bridal Combo!',
+    caption_si: '🎁 බ්‍රයිඩල් කොම්බෝ එක සමඟ නොමිලේ ලැබෙන Lip Balm එක!',
+    caption_ta: '🎁 Bridal Combo உடன் இலவசமாக கிடைக்கும் Lip Balm!',
     is_actual_photo: true,
     redacted_verified: true,
     active: true

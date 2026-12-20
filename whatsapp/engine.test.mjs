@@ -33,7 +33,18 @@ test('1-5: Bridal & Pinky ad routing, missing referral, returning customer & mul
   assert.match(r2.text, /4,800/)
   assert.ok(!/Lip Balm/i.test(r2.text))
 
-  // 3. Missing referral -> identifies product from prefilled message
+  // 3. Plain "hi" with NO ad referral -> clean welcome picker (never forces Bridal Combo or wrong photo!)
+  const rHi = await processSalesTurn({ message: mkMsg('hi') })
+  assert.equal(rHi.media, null)
+  assert.ok(!/9,799/.test(rHi.text))
+  assert.equal(rHi.buttons.map(b => b.id).join(','), 'pick_bridal,pick_pinky,pick_catalog')
+
+  // Tapping Pinky Face Cream button -> shows Pinky offer
+  const rPick = await processSalesTurn({ message: mkBtn('pick_pinky', 'Pinky Face Cream') })
+  assert.equal(rPick.chatPatch.active_product_id, 'PINKY_CREAM')
+  assert.match(rPick.text, /4,800/)
+
+  // 3b. Missing referral -> identifies product from prefilled message
   const r3 = await processSalesTurn({ message: mkMsg('Pinky cream kiyada?') })
   assert.equal(r3.chatPatch.active_product_id, 'PINKY_CREAM')
   assert.match(r3.text, /4,800/)
@@ -157,7 +168,7 @@ test('20-27: Quantity math, checkout, edit, confirmation & idempotent duplicate 
   // Verify backend math directly
   const calc = calculateOrderTotals(DEFAULT_CAMPAIGNS[0], 2, 0)
   assert.equal(calc.totalAmount, 19598)
-  assert.equal(calc.complimentaryGift, 'Beetroot & Rose Lip Balm')
+  assert.equal(calc.complimentaryGift, 'Lip Balm')
 })
 
 // Scenarios 28–36: Webhook dedup, Gemini failure, invalid JSON, out of stock, follow-up cancellation, handover, epa/venam

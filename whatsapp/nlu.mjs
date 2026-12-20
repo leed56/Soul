@@ -141,6 +141,7 @@ export function classifyDeterministicIntents(text, btnId = '', currentStage = ''
 
   // Explicit stable button IDs
   if (btnId === 'lang_en' || btnId === 'lang_si' || btnId === 'lang_ta') return ['LANGUAGE_SELECTION']
+  if (btnId === 'pick_bridal' || btnId === 'pick_pinky' || btnId === 'pick_catalog') return ['PRODUCT_INQUIRY']
   if (btnId === 'act_details') return ['PRODUCT_INQUIRY', 'PRODUCT_CONTENTS']
   if (btnId === 'act_usage') return ['USAGE_INSTRUCTIONS']
   if (btnId === 'act_order' || btnId === 'order') return ['PURCHASE_INTENT']
