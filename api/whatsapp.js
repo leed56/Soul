@@ -252,12 +252,15 @@ async function processMessage(m, echo, contactName, env) {
   try {
     const sent = await sendWhatsAppMessage(phone, replyText, plan.buttons, plan.media, env)
     const waOutId = sent?.data?.messages?.[0]?.id || null
+    const btnSummary = Array.isArray(plan.buttons) && plan.buttons.length
+      ? `\n\n[Buttons: ${plan.buttons.map(b => b.title).join(' | ')}]`
+      : ''
     await recordMessage({
       wa_message_id: waOutId,
       phone,
       direction: 'out',
       sender: plan.aiUsed ? 'ai' : 'bot',
-      body: replyText,
+      body: `${replyText}${btnSummary}`,
       media_category: plan.media?.category || null,
       intent: plan.intents?.[0] || null,
       ai_used: plan.aiUsed,

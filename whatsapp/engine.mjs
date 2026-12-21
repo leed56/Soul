@@ -860,6 +860,21 @@ export async function processSalesTurn({
     })
   }
 
+  // 14.5. BRAND-NEW META AD CLICK (with prefilled starter message like "Hi ... (Free Delivery) / (இலவச டெலிவரி) ... send details")
+  // Always present the full Product-Specific First Offer + Product Photo + 3 Offer Buttons instead of letting "(Free Delivery)" hijack into a 1-line delivery reply!
+  if (productSource === 'ad_referral' && (currentStage === 'NEW_LEAD' || referralAdId !== chat?.latest_ad_id)) {
+    const mediaCat = campaign.product_id === 'PINKY_CREAM' ? 'PINKY_ACTUAL_PRODUCT_PHOTO' : 'BRIDAL_PROMOTIONAL_IMAGE'
+    const headerMedia = selectMediaAsset({ productId: campaign.product_id, category: mediaCat, mediaLibrary, sentCategories: sentMedia, settings })
+    return respond({
+      text: buildFirstOfferText(campaign, mode),
+      buttons: getActionButtons(mode, 'offer'),
+      media: headerMedia,
+      nextStage: 'PRODUCT_PRESENTED',
+      intents: ['PRODUCT_INQUIRY'],
+      scheduleFollowups: true
+    })
+  }
+
   // 15. MULTI-INTENT DETERMINISTIC COMPOSER (Zero Gemini cost for verified facts!)
   // Handles combinations like "Price kyda delivery free da cod thiyeda?" in ONE natural reply!
   const deterministicParts = []

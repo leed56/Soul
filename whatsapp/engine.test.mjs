@@ -33,6 +33,19 @@ test('1-5: Bridal & Pinky ad routing, missing referral, returning customer & mul
   assert.match(r2.text, /4,800/)
   assert.ok(!/Lip Balm/i.test(r2.text))
 
+  // 2b. Live Tamil Pinky Ad starter with "(இலவச டெலிவரி)" -> MUST send full Tamil Pinky offer + photo + 3 Tamil buttons (NOT 1-line delivery reply!)
+  const r2Ta = await processSalesTurn({
+    message: mkMsg('வணக்கம் 💕 Rs. 4,800 Pinky Face Cream (இலவச டெலிவரி) பற்றிய விவரங்கள் அனுப்ப முடியுமா?', {
+      referral: { source_id: '120251050168080585' }
+    })
+  })
+  assert.equal(r2Ta.chatPatch.active_product_id, 'PINKY_CREAM')
+  assert.equal(r2Ta.chatPatch.detected_language, 'ta')
+  assert.equal(r2Ta.chatPatch.sales_stage, 'PRODUCT_PRESENTED')
+  assert.equal(r2Ta.media?.category, 'PINKY_ACTUAL_PRODUCT_PHOTO')
+  assert.match(r2Ta.text, /4,800/)
+  assert.equal(r2Ta.buttons.length, 3)
+
   // 3. Plain "hi" with NO ad referral -> Brand Welcome Banner (once!) + clean picker (never forces Bridal Combo!)
   const rHi = await processSalesTurn({ message: mkMsg('hi') })
   assert.equal(rHi.media?.category, 'BRAND_WELCOME_IMAGE')

@@ -1528,12 +1528,19 @@
             const bubble = isOut ? 'bg-brand-emerald text-white rounded-2xl rounded-tr-sm' : 'bg-white text-gray-800 border border-gray-200 rounded-2xl rounded-tl-sm';
             const time = m.created_at ? new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
             const mediaHtml = resolveMediaPreview(m);
+            const rawBody = String(m.body || '');
+            const btnMatch = rawBody.match(/\n\n\[Buttons:\s*([^\]]+)\]\s*$/);
+            const cleanBody = btnMatch ? rawBody.slice(0, btnMatch.index) : rawBody;
+            const btnPills = btnMatch
+              ? `<div class="mt-2 pt-1.5 border-t border-white/20 flex flex-wrap gap-1">${btnMatch[1].split('|').map(t => `<span class="px-2 py-0.5 rounded-full bg-white/15 border border-white/25 text-[10px] font-semibold">${escHtml(t.trim())}</span>`).join('')}</div>`
+              : '';
             return `
               <div class="flex ${align}">
                 <div class="max-w-[80%] px-3.5 py-2.5 shadow-sm text-xs ${bubble}">
                   <div class="text-[10px] opacity-70 mb-0.5 font-semibold">${escHtml(m.sender)} • ${escHtml(time)}</div>
                   ${mediaHtml}
-                  <div class="whitespace-pre-wrap leading-relaxed">${escHtml(m.body)}</div>
+                  <div class="whitespace-pre-wrap leading-relaxed">${escHtml(cleanBody)}</div>
+                  ${btnPills}
                 </div>
               </div>`;
           }).join('')
