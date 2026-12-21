@@ -584,7 +584,7 @@ export default async function handler(req, res) {
       if (action === 'update_wa_profile') {
         const appId = env.WA_APP_ID || '904751525268288'
         if (!env.WA_PHONE_ID || !env.WA_TOKEN) return res.status(500).json({ error: 'WA_PHONE_ID or WA_TOKEN not configured' })
-        const logoUrl = String(body.logoUrl || 'https://www.amsoulmate.com/logo.png').trim()
+        const logoUrl = String(body.logoUrl || 'https://www.amsoulmate.com/images/wa_profile_logo.jpg').trim()
 
         // 1. Upload logo via Meta Resumable Upload API to get profile_picture_handle
         let handle = null
