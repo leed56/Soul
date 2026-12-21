@@ -128,6 +128,26 @@ export default async function handler(req, res) {
         await markRead(phone, env)
         return res.status(200).json({ phone, messages })
       }
+      // Secure proxy to display Meta WhatsApp media (customer photos/videos/docs or staff uploads) inside Admin Chat
+      if (action === 'media') {
+        const mediaId = String(req.query?.id || '').replace(/[^a-zA-Z0-9_-]/g, '')
+        if (!mediaId || !env.WA_TOKEN) return res.status(400).end()
+        const metaResp = await fetch(`https://graph.facebook.com/v27.0/${mediaId}`, {
+          headers: { Authorization: `Bearer ${env.WA_TOKEN}` },
+          signal: AbortSignal.timeout(8000)
+        })
+        const meta = await metaResp.json().catch(() => ({}))
+        if (!metaResp.ok || !meta.url) return res.status(404).end()
+        const binResp = await fetch(meta.url, {
+          headers: { Authorization: `Bearer ${env.WA_TOKEN}` },
+          signal: AbortSignal.timeout(12000)
+        })
+        if (!binResp.ok) return res.status(502).end()
+        const buf = Buffer.from(await binResp.arrayBuffer())
+        res.setHeader('Content-Type', meta.mime_type || binResp.headers.get('content-type') || 'application/octet-stream')
+        res.setHeader('Cache-Control', 'private, max-age=3600')
+        return res.status(200).send(buf)
+      }
       const [chats, orders, campaigns, knowledge, media, settings, events] = await Promise.all([
         listChats(env),
         listOrders(env),
@@ -188,6 +208,100 @@ export default async function handler(req, res) {
         }, env)
         await cancelPendingFollowups(phone, 'staff_replied', env)
         await recordMessage({ wa_message_id: data?.messages?.[0]?.id || null, phone, direction: 'out', sender: staffName, body: text }, env)
+        return res.status(200).json({ ok: true })
+      }
+
+      if (action === 'reply_media') {
+        const phone = String(body.phone || '').replace(/\D/g, '')
+        const caption = String(body.caption || '').trim().slice(0, 1024)
+        const staffName = String(body.staffName || 'Team').slice(0, 40)
+        if (!phone) return res.status(400).json({ error: 'Missing phone' })
+        if (!env.WA_PHONE_ID || !env.WA_TOKEN) return res.status(500).json({ error: 'WhatsApp API not configured' })
+
+        let waType = 'image'
+        let sendPayload = null
+        let mediaTag = null
+
+        if (body.mediaUrl && /^https:\/\//i.test(String(body.mediaUrl))) {
+          const url = String(body.mediaUrl).trim()
+          waType = /\.mp4(\?|$)/i.test(url) ? 'video' : /\.pdf(\?|$)/i.test(url) ? 'document' : 'image'
+          sendPayload = {
+            messaging_product: 'whatsapp',
+            to: phone,
+            type: waType,
+            [waType]: { link: url, ...(caption ? { caption } : {}) }
+          }
+          mediaTag = body.mediaCategory || `url:${waType}:${url}`
+        } else if (body.base64 && body.mimeType) {
+          const mime = String(body.mimeType).toLowerCase()
+          const fileName = String(body.fileName || 'attachment').slice(0, 80)
+          const rawB64 = String(body.base64).replace(/^data:[^;]+;base64,/, '')
+          const bytes = Buffer.from(rawB64, 'base64')
+          if (!bytes.length || bytes.length > 4.2 * 1024 * 1024) {
+            return res.status(413).json({ error: 'File too large (max 4 MB).' })
+          }
+          waType = mime.startsWith('video/') ? 'video' : mime.startsWith('image/') ? 'image' : 'document'
+
+          // Upload directly to Meta WhatsApp Media API
+          const form = new FormData()
+          form.append('messaging_product', 'whatsapp')
+          form.append('file', new Blob([bytes], { type: mime }), fileName)
+          const upResp = await fetch(`https://graph.facebook.com/v27.0/${env.WA_PHONE_ID}/media`, {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${env.WA_TOKEN}` },
+            body: form,
+            signal: AbortSignal.timeout(15000)
+          })
+          const upData = await upResp.json().catch(() => ({}))
+          if (!upResp.ok || !upData.id) {
+            return res.status(502).json({ error: upData?.error?.message || `Media upload HTTP ${upResp.status}` })
+          }
+          sendPayload = {
+            messaging_product: 'whatsapp',
+            to: phone,
+            type: waType,
+            [waType]: {
+              id: upData.id,
+              ...(caption ? { caption } : {}),
+              ...(waType === 'document' ? { filename: fileName } : {})
+            }
+          }
+          mediaTag = `wa_media:${waType}:${upData.id}`
+        } else {
+          return res.status(400).json({ error: 'Provide an attachment file or mediaUrl' })
+        }
+
+        const resp = await fetch(`https://graph.facebook.com/v27.0/${env.WA_PHONE_ID}/messages`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${env.WA_TOKEN}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify(sendPayload),
+          signal: AbortSignal.timeout(10000)
+        })
+        const data = await resp.json().catch(() => ({}))
+        if (!resp.ok) return res.status(502).json({ error: data?.error?.message || `Meta API HTTP ${resp.status}` })
+
+        const existing = await getChat(phone, env)
+        const summaryBody = caption || `[${waType}]`
+        await upsertChat({
+          ...(existing || {}),
+          phone,
+          customer_name: existing?.customer_name || null,
+          stage: 'manual',
+          sales_stage: 'HUMAN_HANDOVER',
+          lang: existing?.lang || 'en',
+          ai_paused: true,
+          last_message: summaryBody,
+          unread_count: 0
+        }, env)
+        await cancelPendingFollowups(phone, 'staff_replied_media', env)
+        await recordMessage({
+          wa_message_id: data?.messages?.[0]?.id || null,
+          phone,
+          direction: 'out',
+          sender: staffName,
+          body: summaryBody,
+          media_category: mediaTag
+        }, env)
         return res.status(200).json({ ok: true })
       }
 

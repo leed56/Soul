@@ -476,13 +476,18 @@
             <div id="waMessagesBox" class="flex-1 overflow-y-auto p-3 sm:p-4 space-y-3 bg-[#f6f3ec] custom-scroll">
               <div class="h-full flex items-center justify-center text-xs text-gray-400 text-center px-4">Select a conversation above to read &amp; reply.</div>
             </div>
-            <div class="px-2.5 pt-2 bg-gray-50 border-t border-gray-200 flex flex-wrap gap-1.5 text-[10px]">
+            <div class="px-2.5 pt-2 bg-gray-50 border-t border-gray-200 flex flex-wrap items-center gap-1.5 text-[10px]">
               <button type="button" onclick="insertQuickReply('en')" class="px-2 py-1 rounded-lg bg-white border border-gray-200 hover:border-brand-gold font-semibold text-gray-700">⚡ Quick EN</button>
               <button type="button" onclick="insertQuickReply('si')" class="px-2 py-1 rounded-lg bg-white border border-gray-200 hover:border-brand-gold font-semibold text-gray-700">⚡ Quick සිංහල</button>
               <button type="button" onclick="insertQuickReply('ta')" class="px-2 py-1 rounded-lg bg-white border border-gray-200 hover:border-brand-gold font-semibold text-gray-700">⚡ Quick தமிழ்</button>
+              <select id="waSavedMediaSelect" onchange="sendSavedMediaReply(this)" disabled class="ml-auto px-2 py-1 rounded-lg bg-white border border-gray-200 hover:border-brand-gold font-semibold text-gray-700 disabled:opacity-40 max-w-[190px]">
+                <option value="">📷 Send Saved Media...</option>
+              </select>
             </div>
             <form onsubmit="sendStaffReply(event)" class="p-2.5 sm:p-3 bg-white border-t border-gray-100 flex items-center gap-2">
-              <input type="text" id="waReplyInput" disabled placeholder="Type a WhatsApp reply..." class="flex-1 min-w-0 px-3 sm:px-4 py-2.5 text-sm sm:text-xs rounded-xl border border-gray-300 bg-gray-50 focus:outline-none focus:border-brand-gold disabled:opacity-50">
+              <input type="file" id="waAttachInput" accept="image/jpeg,image/png,image/webp,video/mp4,application/pdf" class="hidden" onchange="sendStaffAttachment(event)">
+              <button type="button" id="waAttachBtn" disabled onclick="document.getElementById('waAttachInput').click()" title="Attach photo, video, or PDF (max 4 MB)" class="shrink-0 w-9 h-9 rounded-xl border border-gray-300 bg-gray-50 hover:bg-gray-100 text-gray-700 flex items-center justify-center transition disabled:opacity-40">📎</button>
+              <input type="text" id="waReplyInput" disabled placeholder="Type a WhatsApp reply or caption..." class="flex-1 min-w-0 px-3 sm:px-4 py-2.5 text-sm sm:text-xs rounded-xl border border-gray-300 bg-gray-50 focus:outline-none focus:border-brand-gold disabled:opacity-50">
               <button type="submit" id="waReplySendBtn" disabled class="shrink-0 bg-[#25D366] hover:bg-[#1ebe5a] text-white font-bold text-xs px-4 sm:px-5 py-2.5 rounded-xl transition disabled:opacity-40">Send</button>
             </form>
           </div>
@@ -1449,6 +1454,15 @@
         : 'px-3 py-1.5 rounded-lg text-xs font-bold border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 transition';
       document.getElementById('waReplyInput').disabled = false;
       document.getElementById('waReplySendBtn').disabled = false;
+      const attBtn = document.getElementById('waAttachBtn');
+      if (attBtn) attBtn.disabled = false;
+      const mediaSel = document.getElementById('waSavedMediaSelect');
+      if (mediaSel) {
+        mediaSel.disabled = false;
+        const activeMedia = (waMedia || []).filter(m => m.active !== false && m.url);
+        mediaSel.innerHTML = '<option value="">📷 Send Saved Media...</option>' +
+          activeMedia.map(m => `<option value="${escHtml(m.id)}">${escHtml(m.title || m.category)}</option>`).join('');
+      }
 
       const r = await fetch(`/api/inbox?action=messages&phone=${encodeURIComponent(phone)}`, {
         headers: { Authorization: 'Bearer ' + pass }
@@ -1456,23 +1470,160 @@
       if (!r.ok) return;
       const { messages = [] } = await r.json();
       const box = document.getElementById('waMessagesBox');
+      const resolveMediaPreview = m => {
+        const tag = String(m.media_category || '');
+        if (!tag) return '';
+        // 1. Direct URL tag: url:<type>:<https://...>
+        if (tag.startsWith('url:')) {
+          const rest = tag.slice(4);
+          const idx = rest.indexOf(':');
+          const kind = rest.slice(0, idx);
+          const url = rest.slice(idx + 1);
+          if (kind === 'video') return `<video src="${escHtml(url)}" controls class="w-full max-w-[240px] rounded-xl mb-1.5 border border-black/10"></video>`;
+          if (kind === 'image') return `<a href="${escHtml(url)}" target="_blank"><img src="${escHtml(url)}" alt="media" class="w-full max-w-[240px] max-h-52 object-cover rounded-xl mb-1.5 border border-black/10"></a>`;
+          return `<a href="${escHtml(url)}" target="_blank" class="inline-block underline text-[11px] mb-1">📄 Open Attachment</a>`;
+        }
+        // 2. Meta WhatsApp uploaded/incoming media: wa_media:<type>:<mediaId>
+        if (tag.startsWith('wa_media:')) {
+          const [, kind, mediaId] = tag.split(':');
+          if (!mediaId) return '';
+          if (kind === 'video') return `<video data-wa-media-id="${escHtml(mediaId)}" data-wa-kind="video" controls class="w-full max-w-[240px] rounded-xl mb-1.5 bg-black/10"></video>`;
+          if (kind === 'image') return `<img data-wa-media-id="${escHtml(mediaId)}" data-wa-kind="image" alt="WhatsApp photo" class="w-full max-w-[240px] max-h-52 object-cover rounded-xl mb-1.5 bg-black/10">`;
+          return `<a data-wa-media-id="${escHtml(mediaId)}" data-wa-kind="doc" href="#" class="inline-block underline text-[11px] mb-1">📎 View Attachment (${escHtml(kind || 'file')})</a>`;
+        }
+        // 3. Saved media library category (e.g. BRIDAL_PROMOTIONAL_IMAGE, DISPATCH_PROOF, PRODUCT_USAGE_VIDEO)
+        const lib = (waMedia || []).find(x => x.category === tag && x.url);
+        if (lib) {
+          if (/\.mp4(\?|$)/i.test(lib.url) || tag === 'PRODUCT_USAGE_VIDEO') {
+            return `<video src="${escHtml(lib.url)}" controls class="w-full max-w-[240px] rounded-xl mb-1.5 border border-black/10"></video>`;
+          }
+          return `<a href="${escHtml(lib.url)}" target="_blank"><img src="${escHtml(lib.url)}" alt="${escHtml(lib.title || tag)}" class="w-full max-w-[240px] max-h-52 object-cover rounded-xl mb-1.5 border border-black/10"></a>`;
+        }
+        // 4. Storefront catalog product photo (e.g. CATALOG_PAPAYA_GLOW_SOAP)
+        if (tag.startsWith('CATALOG_')) {
+          const slug = tag.slice(8).toLowerCase().replace(/_/g, '-');
+          const prod = (products || []).find(p => p.id === slug || p.id.includes(slug));
+          if (prod?.image) {
+            return `<a href="${escHtml(prod.image)}" target="_blank"><img src="${escHtml(prod.image)}" alt="${escHtml(prod.name)}" class="w-full max-w-[240px] max-h-52 object-cover rounded-xl mb-1.5 border border-black/10"></a>`;
+          }
+        }
+        return '';
+      };
+
       box.innerHTML = messages.length
         ? messages.map(m => {
             const isOut = m.direction === 'out';
             const align = isOut ? 'justify-end' : 'justify-start';
             const bubble = isOut ? 'bg-brand-emerald text-white rounded-2xl rounded-tr-sm' : 'bg-white text-gray-800 border border-gray-200 rounded-2xl rounded-tl-sm';
             const time = m.created_at ? new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+            const mediaHtml = resolveMediaPreview(m);
             return `
               <div class="flex ${align}">
                 <div class="max-w-[80%] px-3.5 py-2.5 shadow-sm text-xs ${bubble}">
                   <div class="text-[10px] opacity-70 mb-0.5 font-semibold">${escHtml(m.sender)} • ${escHtml(time)}</div>
+                  ${mediaHtml}
                   <div class="whitespace-pre-wrap leading-relaxed">${escHtml(m.body)}</div>
                 </div>
               </div>`;
           }).join('')
         : '<div class="text-center text-xs text-gray-400 py-8">No messages yet.</div>';
       if (!silent) box.scrollTop = box.scrollHeight;
+
+      // Hydrate Meta proxy media elements with authenticated Bearer fetch
+      box.querySelectorAll('[data-wa-media-id]').forEach(async el => {
+        const mid = el.getAttribute('data-wa-media-id');
+        const kind = el.getAttribute('data-wa-kind');
+        try {
+          const mr = await fetch(`/api/inbox?action=media&id=${encodeURIComponent(mid)}`, {
+            headers: { Authorization: 'Bearer ' + pass }
+          });
+          if (!mr.ok) return;
+          const blob = await mr.blob();
+          const objUrl = URL.createObjectURL(blob);
+          if (kind === 'doc') {
+            el.href = objUrl;
+            el.target = '_blank';
+          } else {
+            el.src = objUrl;
+          }
+        } catch {}
+      });
     }
+
+    window.sendStaffAttachment = async function(e) {
+      const file = e.target.files?.[0];
+      e.target.value = '';
+      if (!file || !waSelectedPhone) return;
+      if (file.size > 4 * 1024 * 1024) {
+        return showToast('File is larger than 4 MB. Please pick a smaller photo/video/PDF.', 'error');
+      }
+      const caption = document.getElementById('waReplyInput')?.value.trim() || '';
+      const staffName = document.getElementById('waStaffName')?.value.trim() || 'Team';
+      const btn = document.getElementById('waAttachBtn');
+      if (btn) btn.disabled = true;
+      showToast(`Uploading ${file.name}...`, 'info');
+      try {
+        const base64 = await new Promise((resolve, reject) => {
+          const fr = new FileReader();
+          fr.onload = () => resolve(fr.result);
+          fr.onerror = reject;
+          fr.readAsDataURL(file);
+        });
+        const r = await fetch('/api/inbox', {
+          method: 'POST',
+          headers: { Authorization: 'Bearer ' + getWaPasscode(), 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'reply_media',
+            phone: waSelectedPhone,
+            base64,
+            mimeType: file.type || 'application/octet-stream',
+            fileName: file.name,
+            caption,
+            staffName
+          })
+        });
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(data.error || 'Attachment failed');
+        if (caption) document.getElementById('waReplyInput').value = '';
+        showToast('Attachment sent on WhatsApp!', 'success');
+        await refreshCloudInbox(true);
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    };
+
+    window.sendSavedMediaReply = async function(sel) {
+      const id = sel.value;
+      sel.value = '';
+      if (!id || !waSelectedPhone) return;
+      const item = (waMedia || []).find(m => m.id === id);
+      if (!item?.url) return;
+      const caption = document.getElementById('waReplyInput')?.value.trim() || item.caption_en || '';
+      const staffName = document.getElementById('waStaffName')?.value.trim() || 'Team';
+      try {
+        const r = await fetch('/api/inbox', {
+          method: 'POST',
+          headers: { Authorization: 'Bearer ' + getWaPasscode(), 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'reply_media',
+            phone: waSelectedPhone,
+            mediaUrl: item.url,
+            mediaCategory: item.category,
+            caption,
+            staffName
+          })
+        });
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(data.error || 'Failed to send media');
+        if (document.getElementById('waReplyInput')?.value.trim()) document.getElementById('waReplyInput').value = '';
+        showToast(`Sent "${item.title || item.category}"!`, 'success');
+        await refreshCloudInbox(true);
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    };
 
     window.sendStaffReply = async function(e) {
       e.preventDefault();

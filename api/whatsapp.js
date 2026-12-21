@@ -130,8 +130,18 @@ async function processMessage(m, echo, contactName, env) {
   await upsertChat(baseChat, env)
 
   // Deduplicate by Meta message ID BEFORE any AI or order logic
+  const inMediaId = m.image?.id || m.video?.id || m.document?.id || m.audio?.id || null
+  const inMediaTag = inMediaId ? `wa_media:${m.type}:${inMediaId}` : null
+  const inCaption = m.image?.caption || m.video?.caption || m.document?.caption || ''
   const isNew = await recordMessage(
-    { wa_message_id: m.id, phone, direction: 'in', sender: 'customer', body: body || `[${m.type || 'media'}]` },
+    {
+      wa_message_id: m.id,
+      phone,
+      direction: 'in',
+      sender: 'customer',
+      body: body || inCaption || `[${m.type || 'media'}]`,
+      media_category: inMediaTag
+    },
     env
   )
   if (!isNew) return
