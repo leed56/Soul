@@ -297,6 +297,72 @@ function buildMissingDetailsPrompt({ campaign, totals, draft, mode }) {
   })
 }
 
+// Fast Levenshtein edit distance for typo-tolerant Sri Lankan product search (e.g. "papya" -> "papaya", "jony" -> "honey")
+function editDistance(a, b) {
+  if (a === b) return 0
+  if (!a.length) return b.length
+  if (!b.length) return a.length
+  const prev = Array.from({ length: b.length + 1 }, (_, i) => i)
+  for (let i = 1; i <= a.length; i++) {
+    let diag = prev[0]
+    prev[0] = i
+    for (let j = 1; j <= b.length; j++) {
+      const temp = prev[j]
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1
+      prev[j] = Math.min(prev[j] + 1, prev[j - 1] + 1, diag + cost)
+      diag = temp
+    }
+  }
+  return prev[b.length]
+}
+
+const CATALOG_STOPWORDS = new Set([
+  'the', 'and', 'for', 'with', 'your', 'from', 'this', 'that', 'have', 'want', 'need', 'price', 'cost',
+  'how', 'much', 'what', 'about', 'tell', 'send', 'give', 'please', 'pls', 'details', 'info', 'photo',
+  'order', 'buy', 'can', 'you', 'soul', 'mate', 'herbal', 'natural', 'beauty', 'care', 'skin', 'face',
+  'cream', 'soap', 'pack', 'combo', 'eka', 'ekak', 'kiyada', 'kyda', 'monada', 'thiyenawada', 'iruka',
+  'enna', 'venum', 'ona', 'ganna', 'meka', 'ithu', 'product', 'products', 'items', 'item'
+])
+
+// Fuzzy search across ALL 22 live website products in products.js (handles typos like "papya", "papaya jony", "kumkumdi", "charcol")
+export function findCatalogProduct(query, catalogProducts = STOREFRONT_PRODUCTS) {
+  const raw = String(query || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').trim()
+  if (!raw) return null
+  const qTokens = raw.split(/\s+/).filter(t => t.length >= 3 && !CATALOG_STOPWORDS.has(t))
+  if (!qTokens.length) return null
+
+  let best = null
+  let bestScore = 0
+
+  for (const prod of (Array.isArray(catalogProducts) ? catalogProducts : STOREFRONT_PRODUCTS)) {
+    // Skip Pinky Cream here since it has its own dedicated campaign flow
+    if (prod.id === 'master-whitening-pinky') continue
+    const hayTokens = `${prod.name} ${prod.subtitle || ''} ${prod.id.replace(/-/g, ' ')}`
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .split(/\s+/)
+      .filter(t => t.length >= 3 && !CATALOG_STOPWORDS.has(t))
+
+    let score = 0
+    for (const qt of qTokens) {
+      let tokenBest = 0
+      for (const ht of hayTokens) {
+        if (ht === qt) { tokenBest = Math.max(tokenBest, 10); break }
+        if (ht.startsWith(qt) || qt.startsWith(ht)) { tokenBest = Math.max(tokenBest, 7); continue }
+        const maxDist = qt.length >= 5 ? 2 : 1
+        const d = editDistance(qt, ht)
+        if (d <= maxDist) tokenBest = Math.max(tokenBest, d === 1 ? 6 : 4)
+      }
+      score += tokenBest
+    }
+    if (score > bestScore) {
+      bestScore = score
+      best = prod
+    }
+  }
+  return bestScore >= 6 ? best : null
+}
+
 // Mandatory Outgoing Response Quality Gate (Section 15)
 export function validateOutgoingResponse({ text, buttons, intents, mode, productId, activeCampaign }) {
   const issues = []
@@ -1040,21 +1106,37 @@ export async function processSalesTurn({
     })
   }
 
-  // 16c. Other Storefront Catalog Product Mention (e.g. Kumkumadi Serum, Rose Toner, Hair Oil, Papaya Soap, Foot Cream)
+  // 16c. Other Storefront Catalog Product Mention — Fuzzy search across ALL 22 real website products!
+  // Handles exact names AND typos like "papaya", "papya", "papaya jony", "kumkumdi", "charcol", "under eye", "body lotion"
   if (productSource !== 'ad_referral' && productSource !== 'button_pick' && productSource !== 'message_keyword') {
-    const catalogMatch = CATALOG_QUICK_ITEMS.find(item => item.pattern.test(body))
-    if (catalogMatch) {
-      const catMedia = settings.send_media_enabled && !sentMedia.includes(catalogMatch.category)
-        ? { id: catalogMatch.id, product_id: catalogMatch.id, category: catalogMatch.category, url: catalogMatch.url, title: catalogMatch.name, redacted_verified: true, active: true }
+    const quickMatch = CATALOG_QUICK_ITEMS.find(item => item.pattern.test(body))
+    const fuzzyProd = !quickMatch ? findCatalogProduct(body, catalogProducts) : null
+    const matchedItem = quickMatch
+      ? quickMatch
+      : fuzzyProd
+        ? {
+            id: fuzzyProd.id,
+            category: `CATALOG_${fuzzyProd.id.toUpperCase().replace(/[^A-Z0-9]/g, '_')}`,
+            name: fuzzyProd.name,
+            size: fuzzyProd.size || 'Standard',
+            price: fuzzyProd.price,
+            summary: fuzzyProd.subtitle || fuzzyProd.description || '',
+            url: fuzzyProd.image ? `https://www.amsoulmate.com/${String(fuzzyProd.image).replace(/^\/+/, '')}` : null
+          }
         : null
-      const pTxt = fmtLkr(catalogMatch.price)
+
+    if (matchedItem) {
+      const catMedia = settings.send_media_enabled && matchedItem.url && !sentMedia.includes(matchedItem.category)
+        ? { id: matchedItem.id, product_id: matchedItem.id, category: matchedItem.category, url: matchedItem.url, title: matchedItem.name, redacted_verified: true, active: true }
+        : null
+      const pTxt = fmtLkr(matchedItem.price)
       return respond({
         text: pickStyle(mode, {
-          en: `🌸 ${catalogMatch.name} (${catalogMatch.size}) — ${pTxt}\n${catalogMatch.summary}\n\n🌐 View & order: ${settings.website_url}\nWould you like to order this or ask about our Bridal Combo / Pinky Cream?`,
-          si: `🌸 ${catalogMatch.name} (${catalogMatch.size}) — ${pTxt}\n${catalogMatch.summary}\n\n🌐 විස්තර සහ ඇණවුම්: ${settings.website_url}\nමෙය ඇණවුම් කිරීමට හෝ අපේ Bridal Combo / Pinky Cream ගැන දැනගැනීමට කැමතිද?`,
-          singlish: `🌸 ${catalogMatch.name} (${catalogMatch.size}) — ${pTxt}\n${catalogMatch.summary}\n\n🌐 Website: ${settings.website_url}\nMeka order karannada nathnam Bridal Combo / Pinky Cream gana danagannada?`,
-          ta: `🌸 ${catalogMatch.name} (${catalogMatch.size}) — ${pTxt}\n${catalogMatch.summary}\n\n🌐 விவரம் & ஆர்டர்: ${settings.website_url}\nஇதை ஆர்டர் செய்யலாமா அல்லது Bridal Combo / Pinky Cream பற்றி தெரிந்துகொள்ளலாமா?`,
-          tamilish: `🌸 ${catalogMatch.name} (${catalogMatch.size}) — ${pTxt}\n${catalogMatch.summary}\n\n🌐 Website: ${settings.website_url}\nIdha order pannalama illa Bridal Combo / Pinky Cream pathi details venuma?`
+          en: `🌸 ${matchedItem.name} (${matchedItem.size}) — ${pTxt}\n${matchedItem.summary}\n\n🌐 View & order: ${settings.website_url}\nWould you like to order this item or ask anything about it?`,
+          si: `🌸 ${matchedItem.name} (${matchedItem.size}) — ${pTxt}\n${matchedItem.summary}\n\n🌐 විස්තර සහ ඇණවුම්: ${settings.website_url}\nමෙය ඇණවුම් කිරීමට හෝ තව විස්තර දැනගන්න කැමතිද?`,
+          singlish: `🌸 ${matchedItem.name} (${matchedItem.size}) — ${pTxt}\n${matchedItem.summary}\n\n🌐 Website: ${settings.website_url}\nMeka order karannada nathnam thawa wisthara danaganna oneda?`,
+          ta: `🌸 ${matchedItem.name} (${matchedItem.size}) — ${pTxt}\n${matchedItem.summary}\n\n🌐 விவரம் & ஆர்டர்: ${settings.website_url}\nஇதை ஆர்டர் செய்யலாமா அல்லது மேலும் விவரம் வேண்டுமா?`,
+          tamilish: `🌸 ${matchedItem.name} (${matchedItem.size}) — ${pTxt}\n${matchedItem.summary}\n\n🌐 Website: ${settings.website_url}\nIdha order pannalama illa innum details venuma?`
         }),
         buttons: getActionButtons(mode, 'order_only'),
         media: catMedia,
@@ -1086,6 +1168,8 @@ export async function processSalesTurn({
       campaign,
       knowledge,
       settings,
+      catalogProducts,
+      hasSelectedProduct,
       conversationSummary: chat?.conversation_summary || '',
       recentMessages,
       currentStage,

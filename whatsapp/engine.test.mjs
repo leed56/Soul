@@ -61,6 +61,20 @@ test('1-5: Bridal & Pinky ad routing, missing referral, returning customer & mul
   assert.equal(rSerum.media?.category, 'CATALOG_KUMKUMADI')
   assert.match(rSerum.text, /1,500/)
 
+  // Fuzzy typo matching across all 22 catalog products ("papaya", "papya", "papaya jony", "under eye", "body lotion")
+  for (const typo of ['papaya', 'papya', 'papaya jony']) {
+    const rPap = await processSalesTurn({ message: mkMsg(typo) })
+    assert.match(rPap.text, /Papaya & Honey/i, `Failed to match "${typo}"`)
+    assert.match(rPap.text, /750/)
+    assert.match(rPap.media?.url || '', /papaya_glow_soap\.jpg/)
+  }
+  const rEye = await processSalesTurn({ message: mkMsg('under eye') })
+  assert.match(rEye.text, /Under Eye/i)
+  assert.match(rEye.text, /1,800/)
+  const rLot = await processSalesTurn({ message: mkMsg('body lotin') })
+  assert.match(rLot.text, /Body Whitening Lotion/i)
+  assert.match(rLot.text, /2,700/)
+
   // 3b. Missing referral -> identifies product from prefilled message
   const r3 = await processSalesTurn({ message: mkMsg('Pinky cream kiyada?') })
   assert.equal(r3.chatPatch.active_product_id, 'PINKY_CREAM')
