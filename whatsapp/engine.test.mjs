@@ -44,11 +44,26 @@ test('1-5: Bridal & Pinky ad routing, missing referral, returning customer & mul
   const rHi2 = await processSalesTurn({ chat: rHi.chatPatch, message: mkMsg('hi') })
   assert.equal(rHi2.media, null)
 
-  // Tapping Bridal Combo button -> attaches real 5-product Bridal Combo photo + Rs. 9,799 offer
+  // Tapping Bridal Combo button -> attaches Bridal Studio Poster + Rs. 9,799 offer
   const rPickBridal = await processSalesTurn({ message: mkBtn('pick_bridal', 'Bridal Combo') })
   assert.equal(rPickBridal.chatPatch.active_product_id, 'BRIDAL_COMBO')
-  assert.equal(rPickBridal.media?.category, 'BRIDAL_ACTUAL_PRODUCT_PHOTO')
-  assert.match(rPickBridal.media?.url || '', /bridal_combo\.jpg/)
+  assert.equal(rPickBridal.media?.category, 'BRIDAL_PROMOTIONAL_IMAGE')
+  assert.match(rPickBridal.media?.url || '', /bridal_combo_promo\.jpg/)
+
+  // Asking for "real photo" on Bridal Combo -> attaches actual marble-counter stock photo
+  const rRealPhoto = await processSalesTurn({ chat: rPickBridal.chatPatch, message: mkMsg('send real photo') })
+  assert.equal(rRealPhoto.media?.category, 'BRIDAL_ACTUAL_PRODUCT_PHOTO')
+  assert.match(rRealPhoto.media?.url || '', /bridal_actual_photo\.jpg/)
+
+  // Asking "original da?" -> attaches privacy-redacted dispatch proof photo
+  const rAuth = await processSalesTurn({ chat: rRealPhoto.chatPatch, message: mkMsg('original da?') })
+  assert.equal(rAuth.media?.category, 'DISPATCH_PROOF')
+  assert.match(rAuth.media?.url || '', /dispatch_proof\.jpg/)
+
+  // Asking for video -> attaches Bridal Combo showcase video
+  const rVid = await processSalesTurn({ chat: rAuth.chatPatch, message: mkMsg('send video') })
+  assert.equal(rVid.media?.category, 'PRODUCT_USAGE_VIDEO')
+  assert.match(rVid.media?.url || '', /bridal_combo_video\.mp4/)
 
   // Tapping Pinky Face Cream button -> shows Pinky offer + Pinky photo
   const rPick = await processSalesTurn({ message: mkBtn('pick_pinky', 'Pinky Face Cream') })
@@ -302,7 +317,7 @@ test('37-39: Unauthorized admin API, prompt injection defense & media redaction/
 
   // 39. Media redaction enforcement & no duplicate sends
   const unredactedLib = [
-    ...DEFAULT_MEDIA,
+    ...DEFAULT_MEDIA.filter(m => m.category !== 'DISPATCH_PROOF'),
     { id: 'unredacted_parcel', product_id: 'PINKY_CREAM', category: 'DISPATCH_PROOF', title: 'Raw Parcel', url: 'https://example.com/raw.jpg', redacted_verified: false, active: true }
   ]
   assert.equal(selectMediaAsset({ productId: 'PINKY_CREAM', category: 'DISPATCH_PROOF', mediaLibrary: unredactedLib }), null)

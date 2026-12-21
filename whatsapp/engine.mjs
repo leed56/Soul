@@ -224,7 +224,7 @@ export function selectMediaAsset({ productId, category, mediaLibrary = DEFAULT_M
     m.active !== false &&
     m.redacted_verified !== false &&
     m.category === category &&
-    (!productId || m.product_id === productId || category === 'FREE_LIP_BALM_IMAGE')
+    (!productId || m.product_id === productId || category === 'FREE_LIP_BALM_IMAGE' || category === 'DISPATCH_PROOF')
   )
   return match || null
 }
@@ -910,6 +910,9 @@ export async function processSalesTurn({
 
   if (intents.includes('USAGE_INSTRUCTIONS')) {
     deterministicParts.push(pickStyle(mode, knowledge.usage_instructions || { en: 'Use daily as directed on the label.' }))
+    if (campaign.product_id === 'BRIDAL_COMBO') {
+      chosenMedia = selectMediaAsset({ productId: 'BRIDAL_COMBO', category: 'PRODUCT_USAGE_VIDEO', mediaLibrary, sentCategories: sentMedia, settings })
+    }
   }
 
   if (intents.includes('PRODUCT_CONTENTS') || (intents.includes('PRODUCT_INQUIRY') && btnId === 'act_details')) {
@@ -946,11 +949,44 @@ export async function processSalesTurn({
     }))
     chosenMedia = selectMediaAsset({
       productId: campaign.product_id,
+      category: 'DISPATCH_PROOF',
+      mediaLibrary,
+      sentCategories: sentMedia,
+      settings
+    }) || selectMediaAsset({
+      productId: campaign.product_id,
       category: campaign.product_id === 'BRIDAL_COMBO' ? 'BRIDAL_ACTUAL_PRODUCT_PHOTO' : 'PINKY_ACTUAL_PRODUCT_PHOTO',
       mediaLibrary,
       sentCategories: sentMedia,
       settings
     })
+  }
+
+  if (intents.includes('REQUEST_PRODUCT_VIDEO')) {
+    chosenMedia = selectMediaAsset({
+      productId: campaign.product_id,
+      category: 'PRODUCT_USAGE_VIDEO',
+      mediaLibrary,
+      sentCategories: sentMedia,
+      settings
+    })
+    deterministicParts.push(pickStyle(mode, {
+      en: chosenMedia
+        ? `Here is our ${campaign.product_id === 'BRIDAL_COMBO' ? 'Bridal Combo' : 'Pinky Face Cream'} product video 🌸`
+        : `You can explore our full product showcase & details at ${settings.website_url} 🌸`,
+      si: chosenMedia
+        ? `මෙන්න අපේ ${campaign.product_id === 'BRIDAL_COMBO' ? 'Bridal Combo' : 'Pinky Face Cream'} වීඩියෝව 🌸`
+        : `සියලු විස්තර සහ ඡායාරූප ${settings.website_url} වෙබ් අඩවියෙන් බලන්න 🌸`,
+      singlish: chosenMedia
+        ? `Menna ape ${campaign.product_id === 'BRIDAL_COMBO' ? 'Bridal Combo' : 'Pinky Face Cream'} video eka 🌸`
+        : `Okkoma details ${settings.website_url} eken balanna puluwan 🌸`,
+      ta: chosenMedia
+        ? `இதோ எமது ${campaign.product_id === 'BRIDAL_COMBO' ? 'Bridal Combo' : 'Pinky Face Cream'} தயாரிப்பு வீடியோ 🌸`
+        : `முழு விவரங்களையும் ${settings.website_url} இல் பார்க்கலாம் 🌸`,
+      tamilish: chosenMedia
+        ? `Idho enga ${campaign.product_id === 'BRIDAL_COMBO' ? 'Bridal Combo' : 'Pinky Face Cream'} video 🌸`
+        : `Full details ${settings.website_url}-la paarkalam 🌸`
+    }))
   }
 
   if (intents.includes('REQUEST_PRODUCT_PHOTO')) {
@@ -1148,7 +1184,7 @@ export async function processSalesTurn({
 
   // 16d. Ad Click, Product Button Pick, or Explicit Bridal/Pinky Mention -> Product-Specific First Response WITH Matching Photo
   if (productSource === 'ad_referral' || productSource === 'button_pick' || (intents.includes('PRODUCT_INQUIRY') && productSource === 'message_keyword')) {
-    const mediaCat = campaign.product_id === 'PINKY_CREAM' ? 'PINKY_ACTUAL_PRODUCT_PHOTO' : 'BRIDAL_ACTUAL_PRODUCT_PHOTO'
+    const mediaCat = campaign.product_id === 'PINKY_CREAM' ? 'PINKY_ACTUAL_PRODUCT_PHOTO' : 'BRIDAL_PROMOTIONAL_IMAGE'
     const headerMedia = selectMediaAsset({ productId: campaign.product_id, category: mediaCat, mediaLibrary, sentCategories: sentMedia, settings })
     return respond({
       text: buildFirstOfferText(campaign, mode),
