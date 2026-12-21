@@ -1,5 +1,8 @@
 {
   "rewrites": [
     { "source": "/admin", "destination": "/admin.html" }
+  ],
+  "crons": [
+    { "path": "/api/followups", "schedule": "0 5 * * *" }
   ]
 }

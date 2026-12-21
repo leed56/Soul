@@ -2,7 +2,7 @@
 // Backend controls ALL prices, offers, stock, gifts, order math, media rules, and Meta compliance.
 // Gemini handles informal/mixed-language semantic NLU & natural phrasing via validated JSON schema.
 
-import { DEFAULT_CAMPAIGNS, DEFAULT_KNOWLEDGE, DEFAULT_MEDIA, DEFAULT_SETTINGS, CATALOG_QUICK_ITEMS } from './config.mjs'
+import { DEFAULT_CAMPAIGNS, DEFAULT_KNOWLEDGE, DEFAULT_MEDIA, DEFAULT_SETTINGS, CATALOG_QUICK_ITEMS, SYNONYM_DICTIONARY } from './config.mjs'
 import { PRODUCTS as STOREFRONT_PRODUCTS } from '../products.js'
 import { detectLanguageProfile, pickStyle, hasForeignScript, cleanSinhala } from './language.mjs'
 import {
@@ -191,11 +191,30 @@ export function resolveCampaign({ referralAdId, btnId = '', body, chat, campaign
     if (bridal) return { campaign: bridal, source: 'message_keyword' }
   }
 
-  // 3. Existing conversation active product
+  // 3. Existing conversation active product (supports BOTH campaigns AND any of the 22 website products!)
   const existingPid = chat?.active_product_id || (chat?.stage?.startsWith('pinky:') ? 'PINKY_CREAM' : null)
   if (existingPid) {
     const byExisting = list.find(c => c.product_id === existingPid)
     if (byExisting) return { campaign: byExisting, source: 'conversation_state' }
+    const catProd = STOREFRONT_PRODUCTS.find(p => p.id === existingPid)
+    if (catProd) {
+      return {
+        campaign: {
+          id: `CATALOG_${catProd.id.toUpperCase()}`,
+          name: catProd.name,
+          product_id: catProd.id,
+          selling_price: Number(catProd.price || 0),
+          delivery_charge: 0,
+          free_delivery: true,
+          complimentary_gift: null,
+          in_stock: true,
+          cod_enabled: true,
+          active: true,
+          ai_enabled: true
+        },
+        source: 'conversation_state'
+      }
+    }
   }
 
   // 4. Default (not yet identified!)
@@ -257,8 +276,14 @@ function buildFirstOfferText(campaign, mode) {
   })
 }
 
+function getOfferDisplayName(campaign) {
+  if (campaign.product_id === 'BRIDAL_COMBO') return 'Bridal Combo'
+  if (campaign.product_id === 'PINKY_CREAM') return 'Pinky Whitening Face Cream (40g)'
+  return campaign.name || campaign.product_id
+}
+
 function buildOrderSummaryText({ draftRef, campaign, totals, draft, settings, mode }) {
-  const prodName = campaign.product_id === 'BRIDAL_COMBO' ? 'Bridal Combo' : 'Pinky Whitening Face Cream (40g)'
+  const prodName = getOfferDisplayName(campaign)
   const payment = (settings.cod_enabled && campaign.cod_enabled) ? (draft.payment_method || 'Cash on Delivery (COD)') : 'Bank Transfer'
   const deliveryLine = totals.deliveryCharge === 0 ? 'FREE' : fmtLkr(totals.deliveryCharge)
   const giftLine = totals.complimentaryGift || (mode === 'si' ? 'නැත' : mode === 'ta' ? 'இல்லை' : 'None')
@@ -274,7 +299,7 @@ function buildOrderSummaryText({ draftRef, campaign, totals, draft, settings, mo
 }
 
 function buildMissingDetailsPrompt({ campaign, totals, draft, mode }) {
-  const prodName = campaign.product_id === 'BRIDAL_COMBO' ? 'Bridal Combo' : 'Pinky Whitening Face Cream (40g)'
+  const prodName = getOfferDisplayName(campaign)
   const missingName = !draft.customer_name
   const missingAddr = !draft.delivery_address
 
@@ -467,8 +492,8 @@ export async function processSalesTurn({
       activeCampaign: campaign
     })
 
-    // Self-heal if quality gate ever catches an issue (never send English fallback to Sinhala/Tamil customer!)
-    if (!validation.valid) {
+    // Self-heal if quality gate ever catches an issue (skip self-heal for intentional silent spam/opt-out!)
+    if (!validation.valid && finalText !== null) {
       finalText = pickStyle(mode, {
         en: `Thank you for messaging AM Soul Mate 🌸 How can I help you today? You can ask about any product or browse ${settings.website_url}.`,
         si: `AM Soul Mate වෙත පණිවිඩයක් එවූවාට ස්තුතියි 🌸 අද ඔබට මොන නිෂ්පාදනය ගැනද දැනගන්න අවශ්‍ය? අපේ සියලු නිෂ්පාදන ${settings.website_url} හි ඇත.`,
@@ -554,6 +579,18 @@ export async function processSalesTurn({
       buttons: getActionButtons(mode, 'offer'),
       nextStage: 'ENGAGED',
       intents: ['UNKNOWN']
+    })
+  }
+
+  // 3b. Incoming B2B / Page-Boost Spam Pitch Filter (never waste Gemini tokens or reply to spammers!)
+  if (SYNONYM_DICTIONARY.spamPitch.test(body)) {
+    return respond({
+      text: null,
+      handover: true,
+      handoverReason: 'spam_or_b2b_pitch_filtered',
+      nextStage: 'NOT_INTERESTED',
+      intents: ['NOT_INTERESTED'],
+      cancelFollowups: true
     })
   }
 
@@ -687,13 +724,14 @@ export async function processSalesTurn({
     const payment = (settings.cod_enabled && campaign.cod_enabled) ? (draft.payment_method || 'COD') : 'BANK_TRANSFER'
     const detailsText = [draft.customer_name, draft.delivery_address, draft.city, draft.alt_phone ? `Alt: ${draft.alt_phone}` : null].filter(Boolean).join(', ')
 
+    const confirmedName = getOfferDisplayName(campaign)
     return respond({
       text: pickStyle(mode, {
-        en: `Thank you! 💕 Your order *${orderRef}* for ${totals.quantity}x ${campaign.product_id === 'BRIDAL_COMBO' ? 'Bridal Combo' : 'Pinky Whitening Face Cream (40g)'} (${fmtLkr(totals.totalAmount)}${totals.complimentaryGift ? ` + FREE ${totals.complimentaryGift}` : ''}) is confirmed! Our team will verify and update you on dispatch shortly 🚚`,
-        si: `බොහොම ස්තුතියි! 💕 ඔබේ *${orderRef}* ඇණවුම (${totals.quantity}x ${campaign.product_id === 'BRIDAL_COMBO' ? 'Bridal Combo' : 'Pinky Whitening Face Cream (40g)'} — ${fmtLkr(totals.totalAmount)}) තහවුරු වුණා! අපේ කණ්ඩායම භාණ්ඩ යැවීම ගැන ඉක්මනින්ම මෙහිදී දැනුම් දෙයි 🚚`,
-        singlish: `Bohoma sthuthiyi! 💕 Obe *${orderRef}* order eka (${totals.quantity}x — ${fmtLkr(totals.totalAmount)}) confirm una! Ape team eka dispatch details ikmaninma mehedi ewai 🚚`,
-        ta: `மிக்க நன்றி! 💕 உங்கள் *${orderRef}* ஆர்டர் (${totals.quantity}x — ${fmtLkr(totals.totalAmount)}) உறுதி செய்யப்பட்டது! எங்கள் குழு அனுப்பும் விவரங்களை விரைவில் இங்கு தெரிவிக்கும் 🚚`,
-        tamilish: `Romba nandri! 💕 Unga *${orderRef}* order (${totals.quantity}x — ${fmtLkr(totals.totalAmount)}) confirm aayiduchu! Enga team dispatch details seekiram inga anuppuvanga 🚚`
+        en: `Thank you! 💕 Your order *${orderRef}* for ${totals.quantity}x ${confirmedName} (${fmtLkr(totals.totalAmount)}${totals.complimentaryGift ? ` + FREE ${totals.complimentaryGift}` : ''}) is confirmed! Our team will verify and update you on dispatch shortly 🚚`,
+        si: `බොහොම ස්තුතියි! 💕 ඔබේ *${orderRef}* ඇණවුම (${totals.quantity}x ${confirmedName} — ${fmtLkr(totals.totalAmount)}) තහවුරු වුණා! අපේ කණ්ඩායම භාණ්ඩ යැවීම ගැන ඉක්මනින්ම මෙහිදී දැනුම් දෙයි 🚚`,
+        singlish: `Bohoma sthuthiyi! 💕 Obe *${orderRef}* order eka (${totals.quantity}x ${confirmedName} — ${fmtLkr(totals.totalAmount)}) confirm una! Ape team eka dispatch details ikmaninma mehedi ewai 🚚`,
+        ta: `மிக்க நன்றி! 💕 உங்கள் *${orderRef}* ஆர்டர் (${totals.quantity}x ${confirmedName} — ${fmtLkr(totals.totalAmount)}) உறுதி செய்யப்பட்டது! எங்கள் குழு அனுப்பும் விவரங்களை விரைவில் இங்கு தெரிவிக்கும் 🚚`,
+        tamilish: `Romba nandri! 💕 Unga *${orderRef}* order (${totals.quantity}x ${confirmedName} — ${fmtLkr(totals.totalAmount)}) confirm aayiduchu! Enga team dispatch details seekiram inga anuppuvanga 🚚`
       }),
       nextStage: 'ORDER_CONFIRMED',
       intents: ['ORDER_CONFIRMATION'],
@@ -704,7 +742,7 @@ export async function processSalesTurn({
         idempotency_key: idempotencyKey,
         phone,
         lang: langProfile.preferred_language || langProfile.detected_language,
-        product: `${campaign.product_id === 'BRIDAL_COMBO' ? 'Bridal Combo' : 'Pinky Whitening Face Cream (40g)'} (${fmtLkr(totals.totalAmount)})`,
+        product: `${confirmedName} (${fmtLkr(totals.totalAmount)})`,
         product_id: campaign.product_id,
         campaign_id: campaign.id,
         quantity: totals.quantity,
@@ -791,6 +829,27 @@ export async function processSalesTurn({
     })
   }
 
+  // 13.5. BRAND-NEW META AD CLICK OR PREFILLED "INTERESTED IN ORDERING ... SEND DETAILS" STARTER
+  // Runs BEFORE checkout so a new ad lead ("Hi 😍 I am interested in ordering the Rs. 9,799 Bridal Pack. Can you send me the details?")
+  // ALWAYS gets the full Product Photo + Offer + 3 Buttons instead of jumping straight into address collection!
+  const isPrefilledAdDetailsAsk =
+    currentStage === 'NEW_LEAD' &&
+    (productSource === 'message_keyword' || productSource === 'ad_referral') &&
+    /(interested\s+in\s+ordering.*details?|send\s+(me\s+)?(the\s+)?details?|want\s+to\s+order.*details?|විස්තර\s*එවන්න|விவரங்கள்\s*அனுப்ப)/i.test(body)
+
+  if ((productSource === 'ad_referral' && (currentStage === 'NEW_LEAD' || referralAdId !== chat?.latest_ad_id)) || isPrefilledAdDetailsAsk) {
+    const mediaCat = campaign.product_id === 'PINKY_CREAM' ? 'PINKY_ACTUAL_PRODUCT_PHOTO' : 'BRIDAL_PROMOTIONAL_IMAGE'
+    const headerMedia = selectMediaAsset({ productId: campaign.product_id, category: mediaCat, mediaLibrary, sentCategories: sentMedia, settings })
+    return respond({
+      text: buildFirstOfferText(campaign, mode),
+      buttons: getActionButtons(mode, 'offer'),
+      media: headerMedia,
+      nextStage: 'PRODUCT_PRESENTED',
+      intents: ['PRODUCT_INQUIRY'],
+      scheduleFollowups: true
+    })
+  }
+
   // 14. CHECKOUT: Customer providing delivery details OR expressing purchase intent / quantity
   const extractedQty = extractQuantity(body, currentStage)
   const extractedDetails = extractCustomerDetails(body, phone)
@@ -856,21 +915,6 @@ export async function processSalesTurn({
       nextStage: 'COLLECTING_ORDER_DETAILS',
       intents,
       updatedDraft: mergedDraft,
-      scheduleFollowups: true
-    })
-  }
-
-  // 14.5. BRAND-NEW META AD CLICK (with prefilled starter message like "Hi ... (Free Delivery) / (இலவச டெலிவரி) ... send details")
-  // Always present the full Product-Specific First Offer + Product Photo + 3 Offer Buttons instead of letting "(Free Delivery)" hijack into a 1-line delivery reply!
-  if (productSource === 'ad_referral' && (currentStage === 'NEW_LEAD' || referralAdId !== chat?.latest_ad_id)) {
-    const mediaCat = campaign.product_id === 'PINKY_CREAM' ? 'PINKY_ACTUAL_PRODUCT_PHOTO' : 'BRIDAL_PROMOTIONAL_IMAGE'
-    const headerMedia = selectMediaAsset({ productId: campaign.product_id, category: mediaCat, mediaLibrary, sentCategories: sentMedia, settings })
-    return respond({
-      text: buildFirstOfferText(campaign, mode),
-      buttons: getActionButtons(mode, 'offer'),
-      media: headerMedia,
-      nextStage: 'PRODUCT_PRESENTED',
-      intents: ['PRODUCT_INQUIRY'],
       scheduleFollowups: true
     })
   }
@@ -1177,6 +1221,9 @@ export async function processSalesTurn({
         : null
 
     if (matchedItem) {
+      // Persist exact catalog product ID so tapping "Order now" checks out THIS product (not Bridal Combo!)
+      attribution.active_product_id = matchedItem.id
+      attribution.active_campaign_id = `CATALOG_${matchedItem.id.toUpperCase()}`
       const catMedia = settings.send_media_enabled && matchedItem.url && !sentMedia.includes(matchedItem.category)
         ? { id: matchedItem.id, product_id: matchedItem.id, category: matchedItem.category, url: matchedItem.url, title: matchedItem.name, redacted_verified: true, active: true }
         : null

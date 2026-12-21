@@ -650,6 +650,18 @@
           </div>
         </div>
 
+        <!-- Live Meta WhatsApp Templates Status -->
+        <div class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+          <div class="p-4 bg-brand-emerald text-white flex items-center justify-between gap-2">
+            <div>
+              <h4 class="font-serif font-bold text-sm">Meta WhatsApp Templates (EN / SI / TA)</h4>
+              <span class="text-[11px] text-brand-goldLight">Live approval status from Meta WABA 1218000497562210</span>
+            </div>
+            <button type="button" onclick="loadMetaTemplatesStatus()" class="px-3 py-1.5 rounded-lg bg-brand-gold text-brand-dark font-bold text-[11px] shrink-0">Refresh Meta Status</button>
+          </div>
+          <div id="salesMetaTemplatesBox" class="p-4 text-xs text-gray-500">Click "Refresh Meta Status" to load live approval badges for all 18 templates.</div>
+        </div>
+
         <!-- AI Observability & Decision Debug Log -->
         <div class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
           <div class="p-4 bg-brand-emerald text-white flex items-center justify-between">
@@ -2281,6 +2293,35 @@
       const dt = p.debugTrace || {};
       const btns = (p.buttons || []).map(b => `[${b.title}]`).join('  ');
       out.textContent = `Stage: ${dt.stage_before} → ${dt.stage_after} | Lang: ${dt.detected_language} (${dt.preferred_script}, conf:${dt.language_confidence}) | Intents: ${(p.intents || []).join(', ')} | Product: ${dt.active_product_id || 'None'} | Source: ${dt.response_source} | Valid: ${dt.validation_passed ? 'PASS' : 'FAIL'} (${dt.processing_ms}ms)\n\n${p.text || ''}${btns ? '\n\nButtons: ' + btns : ''}${p.media ? '\nMedia: ' + p.media.category : ''}`;
+    };
+
+    window.loadMetaTemplatesStatus = async function() {
+      const box = document.getElementById('salesMetaTemplatesBox');
+      if (!box) return;
+      box.textContent = 'Checking Meta WhatsApp Manager...';
+      try {
+        const r = await fetch('/api/inbox', {
+          method: 'POST',
+          headers: { Authorization: 'Bearer ' + getWaPasscode(), 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'list_templates' })
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.error || 'Failed to fetch templates');
+        const list = (d.templates || []).filter(t => t.name !== 'hello_world');
+        if (!list.length) { box.textContent = 'No custom templates found yet.'; return; }
+        box.innerHTML = `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">` + list.map(t => {
+          const cls = t.status === 'APPROVED' ? 'bg-emerald-100 text-emerald-800' : t.status === 'REJECTED' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-800';
+          return `<div class="p-2.5 rounded-xl border border-gray-200 bg-gray-50 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="font-bold text-[11px] text-brand-dark truncate">${escHtml(t.name)}</div>
+              <div class="text-[10px] text-gray-500">${escHtml(t.language)} • ${escHtml(t.category)}</div>
+            </div>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${cls}">${escHtml(t.status)}</span>
+          </div>`;
+        }).join('') + `</div>`;
+      } catch (err) {
+        box.textContent = 'Error: ' + err.message;
+      }
     };
 
     window.triggerFollowupsNow = async function() {

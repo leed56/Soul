@@ -99,6 +99,9 @@ async function sendWhatsAppMessage(to, text, buttons, media, env) {
 }
 
 async function processMessage(m, echo, contactName, env) {
+  // Ignore WhatsApp emoji reactions completely (never reply, never overwrite last_message, never pause AI)
+  if (m?.type === 'reaction') return
+
   const phone = echo ? m.to : m.from
   const now = Date.now()
   if (!/^\d{7,15}$/.test(phone) || !m.id || !(Math.abs(now - Number(m.timestamp) * 1000) < 3600000)) return
@@ -272,7 +275,12 @@ async function processMessage(m, echo, contactName, env) {
       product_id: plan.chatPatch.active_product_id,
       campaign_id: plan.chatPatch.active_campaign_id,
       lang: plan.chatPatch.lang,
-      meta: { ok: sent.ok, media: plan.media?.category || null }
+      meta: {
+        ok: sent.ok,
+        http_status: sent.status,
+        error: sent.ok ? null : (sent?.data?.error?.message || `HTTP ${sent.status}`),
+        media: plan.media?.category || null
+      }
     }, env)
   } catch (err) {
     console.error('WhatsApp send failed:', err?.message || 'unknown')

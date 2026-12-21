@@ -339,3 +339,54 @@ test('37-39: Unauthorized admin API, prompt injection defense & media redaction/
   const repeatMedia = selectMediaAsset({ productId: 'PINKY_CREAM', category: 'PINKY_ACTUAL_PRODUCT_PHOTO', mediaLibrary: DEFAULT_MEDIA, sentCategories: ['PINKY_ACTUAL_PRODUCT_PHOTO'] })
   assert.equal(repeatMedia, null)
 })
+
+// Live Production Audit Regressions (All 7 Fixes)
+test('Production Audit Regressions: Bridal ad details starter, 22-product checkout (Papaya Soap), legacy Tamil button & B2B spam filter', async () => {
+  // Fix #1: "Hi 😍 I am interested in ordering the Rs. 9,799 Bridal Pack. Can you send me the details?" MUST show Bridal Offer + Poster + 3 buttons (NOT jump to address!)
+  const rBridalStarter = await processSalesTurn({
+    message: mkMsg('Hi 😍 I am interested in ordering the Rs. 9,799 Bridal Pack. Can you send me the details?', {
+      referral: { source_id: '120251006492840585' }
+    })
+  })
+  assert.equal(rBridalStarter.chatPatch.sales_stage, 'PRODUCT_PRESENTED')
+  assert.equal(rBridalStarter.media?.category, 'BRIDAL_PROMOTIONAL_IMAGE')
+  assert.equal(rBridalStarter.buttons.length, 3)
+
+  // Also works even when Meta omits referral.source_id
+  const rBridalNoRef = await processSalesTurn({
+    message: mkMsg('Hi 😍 I am interested in ordering the Rs. 9,799 Bridal Pack. Can you send me the details?')
+  })
+  assert.equal(rBridalNoRef.chatPatch.sales_stage, 'PRODUCT_PRESENTED')
+  assert.equal(rBridalNoRef.buttons.length, 3)
+
+  // Fix #2: Full 22-product checkout! Customer asks "papaya" -> taps "Order now" -> checks out Papaya Soap (Rs. 750), NOT Bridal Combo!
+  const rPap = await processSalesTurn({ message: mkMsg('papaya') })
+  assert.equal(rPap.chatPatch.active_product_id, 'papaya-glow-soap')
+  const rPapOrder = await processSalesTurn({ chat: rPap.chatPatch, message: mkBtn('act_order', 'Order now') })
+  assert.equal(rPapOrder.chatPatch.sales_stage, 'COLLECTING_ORDER_DETAILS')
+  assert.match(rPapOrder.text, /Papaya & Honey/i)
+  assert.match(rPapOrder.text, /750/)
+  assert.ok(!/9,799|Bridal/i.test(rPapOrder.text))
+
+  const rPapSum = await processSalesTurn({ chat: rPapOrder.chatPatch, message: mkMsg('Nimali Silva, 25 Lake Road, Kandy') })
+  assert.equal(rPapSum.chatPatch.sales_stage, 'PENDING_CONFIRMATION')
+  assert.match(rPapSum.text, /Papaya & Honey/i)
+  assert.match(rPapSum.text, /750/)
+
+  const rPapConf = await processSalesTurn({ chat: rPapSum.chatPatch, message: mkBtn('ord_confirm', 'Confirm order') })
+  assert.equal(rPapConf.chatPatch.sales_stage, 'ORDER_CONFIRMED')
+  assert.equal(rPapConf.createOrder.total_amount, 750)
+  assert.equal(rPapConf.createOrder.product_id, 'papaya-glow-soap')
+
+  // Fix #5: Legacy Tamil human button ("எங்களை தொடர்பு") triggers human handover cleanly
+  const rLegacyTa = await processSalesTurn({ message: mkMsg('எங்களை தொடர்பு') })
+  assert.equal(rLegacyTa.handover, true)
+  assert.equal(rLegacyTa.chatPatch.ai_paused, true)
+
+  // Fix #6: Incoming B2B / Page-boost spam pitch is silently ignored (text === null, ai_paused === true)
+  const rSpam = await processSalesTurn({
+    message: mkMsg('ඔබේ Business Page එකට වැඩි පිරිසකගේ අවධානය ලබාගන්න Like Comment Share Boost!')
+  })
+  assert.equal(rSpam.text, null)
+  assert.equal(rSpam.chatPatch.ai_paused, true)
+})
