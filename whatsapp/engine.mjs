@@ -969,9 +969,6 @@ export async function processSalesTurn({
 
   if (intents.includes('USAGE_INSTRUCTIONS')) {
     deterministicParts.push(pickStyle(mode, knowledge.usage_instructions || { en: 'Use daily as directed on the label.' }))
-    if (campaign.product_id === 'BRIDAL_COMBO') {
-      chosenMedia = selectMediaAsset({ productId: 'BRIDAL_COMBO', category: 'PRODUCT_USAGE_VIDEO', mediaLibrary, sentCategories: sentMedia, settings })
-    }
   }
 
   if (intents.includes('PRODUCT_CONTENTS') || (intents.includes('PRODUCT_INQUIRY') && btnId === 'act_details')) {
