@@ -441,8 +441,21 @@ export async function processSalesTurn({
   const { btnId, body, referralAdId, ctwaClid, msgType } = extractIncoming(message)
   const phone = message?.from || chat?.phone || ''
 
-  // 1. Explicit language button selection
-  const explicitLang = btnId === 'lang_en' ? 'en' : btnId === 'lang_si' ? 'si' : btnId === 'lang_ta' ? 'ta' : null
+  // 1. Explicit language selection (button OR typed request like "sinhala", "in sinhala", "sinhala walin", "tamil", "english")
+  let explicitLang = btnId === 'lang_en' ? 'en' : btnId === 'lang_si' ? 'si' : btnId === 'lang_ta' ? 'ta' : null
+  let isTypedLangSwitch = false
+  if (!explicitLang && body) {
+    if (/^(in\s+)?(sinhala|sinhalen|සිංහල|සිංහලෙන්)(\s+(please|pls|walin|kiyanne|kiyanna|ewanna|chat|reply))?[?!.\s]*$/i.test(body)) {
+      explicitLang = 'si'
+      isTypedLangSwitch = true
+    } else if (/^(in\s+)?(tamil|thamizh|தமிழ்|தமிழில்)(\s+(please|pls|la|sollunga|anuppunga|chat|reply))?[?!.\s]*$/i.test(body)) {
+      explicitLang = 'ta'
+      isTypedLangSwitch = true
+    } else if (/^(in\s+)?(english|eng)(\s+(please|pls|chat|reply))?[?!.\s]*$/i.test(body)) {
+      explicitLang = 'en'
+      isTypedLangSwitch = true
+    }
+  }
   const langProfile = detectLanguageProfile(body, chat || {}, explicitLang)
   const mode = langProfile.response_mode
 
@@ -691,14 +704,26 @@ export async function processSalesTurn({
     })
   }
 
-  // 10. Explicit Language Selection button -> greet & present product in selected language
-  if (intents.includes('LANGUAGE_SELECTION')) {
+  // 10. Explicit Language Selection (button OR typed "sinhala" / "tamil" / "english") -> immediately switch & reply in THAT language!
+  if (intents.includes('LANGUAGE_SELECTION') || isTypedLangSwitch) {
+    if (hasSelectedProduct) {
+      return respond({
+        text: buildFirstOfferText(campaign, mode),
+        buttons: getActionButtons(mode, 'offer'),
+        nextStage: 'PRODUCT_PRESENTED',
+        intents: ['LANGUAGE_SELECTION'],
+        scheduleFollowups: true
+      })
+    }
     return respond({
-      text: buildFirstOfferText(campaign, mode),
-      buttons: getActionButtons(mode, 'offer'),
-      nextStage: 'PRODUCT_PRESENTED',
-      intents: ['LANGUAGE_SELECTION'],
-      scheduleFollowups: true
+      text: pickStyle(mode, {
+        en: 'Sure! We will continue in English 🌸 How can I help you today? Pick a product below or type your question!',
+        si: 'හරි dear! අපි සිංහලෙන් කතා කරමු 🌸 අද ඔබට මොන නිෂ්පාදනය ගැනද විස්තර අවශ්‍ය? පහත බොත්තමක් ඔබන්න හෝ ඔබේ ප්‍රශ්නය එවන්න!',
+        ta: 'சரி dear! நாம் தமிழில் பேசலாம் 🌸 இன்று எந்த தயாரிப்பு பற்றி உங்களுக்கு உதவலாம்? கீழே உள்ள பட்டனை அழுத்தவும் அல்லது உங்கள் கேள்வியை அனுப்பவும்!'
+      }),
+      buttons: getActionButtons(mode, 'welcome_picker'),
+      nextStage: 'LANGUAGE_DETECTED',
+      intents: ['LANGUAGE_SELECTION']
     })
   }
 

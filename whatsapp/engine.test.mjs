@@ -389,4 +389,15 @@ test('Production Audit Regressions: Bridal ad details starter, 22-product checko
   })
   assert.equal(rSpam.text, null)
   assert.equal(rSpam.chatPatch.ai_paused, true)
+
+  // Typed language switch ("sinhala", "tamil", "english") immediately switches text + buttons + preferred_language
+  const rSiSwitch = await processSalesTurn({ chat: { active_product_id: 'BRIDAL_COMBO', lang: 'en', sales_stage: 'PRODUCT_PRESENTED' }, message: mkMsg('sinhala') })
+  assert.equal(rSiSwitch.chatPatch.preferred_language, 'si')
+  assert.match(rSiSwitch.text, /[\u0d80-\u0dff]/u)
+  assert.match(rSiSwitch.buttons[0].title, /[\u0d80-\u0dff]/u)
+
+  const rTaSwitch = await processSalesTurn({ chat: { active_product_id: 'PINKY_CREAM', lang: 'en', sales_stage: 'PRODUCT_PRESENTED' }, message: mkMsg('in tamil') })
+  assert.equal(rTaSwitch.chatPatch.preferred_language, 'ta')
+  assert.match(rTaSwitch.text, /[\u0b80-\u0bff]/u)
+  assert.match(rTaSwitch.buttons[0].title, /[\u0b80-\u0bff]/u)
 })
