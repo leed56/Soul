@@ -165,7 +165,7 @@ async function processMessage(m, echo, contactName, env) {
   // Persist updated conversation state, language profile, attribution, and draft order
   await upsertChat({ ...baseChat, ...plan.chatPatch }, env)
 
-  // Record lead / analytics events
+  // Record lead / analytics & structured AI debug trace (redacted, zero secrets!)
   await recordEvent({
     phone,
     event_type: state ? 'message_in' : 'new_lead',
@@ -173,7 +173,12 @@ async function processMessage(m, echo, contactName, env) {
     campaign_id: plan.chatPatch.active_campaign_id,
     ad_id: referralAdId || plan.chatPatch.latest_ad_id,
     lang: plan.chatPatch.lang,
-    meta: { intents: plan.intents, ctwa_clid: ctwaClid || null }
+    meta: {
+      wa_message_id: m.id,
+      redacted_input: String(body || '').replace(/\d{7,15}/g, '[PHONE]').slice(0, 140),
+      ctwa_clid: ctwaClid || null,
+      ...(plan.debugTrace || {})
+    }
   }, env)
 
   if (plan.aiUsed) {

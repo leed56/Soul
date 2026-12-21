@@ -3,6 +3,7 @@
 // Gemini handles informal/mixed-language semantic NLU & natural phrasing via validated JSON schema.
 
 import { DEFAULT_CAMPAIGNS, DEFAULT_KNOWLEDGE, DEFAULT_MEDIA, DEFAULT_SETTINGS, CATALOG_QUICK_ITEMS } from './config.mjs'
+import { PRODUCTS as STOREFRONT_PRODUCTS } from '../products.js'
 import { detectLanguageProfile, pickStyle, hasForeignScript, cleanSinhala } from './language.mjs'
 import {
   classifyDeterministicIntents,
@@ -29,6 +30,45 @@ export function getActionButtons(mode, set = 'offer') {
   const isSi = mode === 'si'
   const isTa = mode === 'ta'
 
+  if (set === 'new_products') {
+    if (isSi) {
+      return [
+        { id: 'pick_catalog', title: 'නිෂ්පාදන බලන්න' },
+        { id: 'act_human', title: 'කණ්ඩායම අමතන්න' }
+      ]
+    }
+    if (isTa) {
+      return [
+        { id: 'pick_catalog', title: 'பொருட்களைப் பார்க்க' },
+        { id: 'act_human', title: 'குழுவுடன் பேச' }
+      ]
+    }
+    return [
+      { id: 'pick_catalog', title: 'Browse catalogue' },
+      { id: 'act_human', title: 'Chat with team' }
+    ]
+  }
+  if (set === 'discovery') {
+    if (isSi) {
+      return [
+        { id: 'pick_catalog', title: 'නිෂ්පාදන බලන්න' },
+        { id: 'pick_pinky', title: 'Pinky Face Cream' },
+        { id: 'pick_bridal', title: 'Bridal Combo' }
+      ]
+    }
+    if (isTa) {
+      return [
+        { id: 'pick_catalog', title: 'பொருட்களைப் பார்க்க' },
+        { id: 'pick_pinky', title: 'Pinky Face Cream' },
+        { id: 'pick_bridal', title: 'Bridal Combo' }
+      ]
+    }
+    return [
+      { id: 'pick_catalog', title: 'Browse catalogue' },
+      { id: 'pick_pinky', title: 'Pinky Face Cream' },
+      { id: 'pick_bridal', title: 'Bridal Combo' }
+    ]
+  }
   if (set === 'welcome_picker') {
     if (isSi) {
       return [
@@ -257,10 +297,42 @@ function buildMissingDetailsPrompt({ campaign, totals, draft, mode }) {
   })
 }
 
+// Mandatory Outgoing Response Quality Gate (Section 15)
+export function validateOutgoingResponse({ text, buttons, intents, mode, productId, activeCampaign }) {
+  const issues = []
+  if (!text || typeof text !== 'string' || text.trim().length < 5) {
+    issues.push('empty_response')
+  }
+  if (text && hasForeignScript(text)) {
+    issues.push('foreign_script_detected')
+  }
+  // Never promote Bridal Combo on a NEW_PRODUCTS_INQUIRY unless Bridal Combo is flagged as new
+  if (intents.includes('NEW_PRODUCTS_INQUIRY') && /9,799|Bridal Combo/i.test(text || '')) {
+    issues.push('unrelated_bridal_promo_on_new_products')
+  }
+  // Never send English-only text when customer clearly wrote in Sinhala/Tamil script
+  if (mode === 'si' && text && !/[\u0d80-\u0dff]/u.test(text)) {
+    issues.push('language_mismatch_expected_sinhala')
+  }
+  if (mode === 'ta' && text && !/[\u0b80-\u0bff]/u.test(text)) {
+    issues.push('language_mismatch_expected_tamil')
+  }
+  // Button title length <= 20 chars (Meta API hard limit)
+  if (Array.isArray(buttons)) {
+    for (const b of buttons) {
+      if (!b?.id || !b?.title || b.title.length > 20) issues.push(`invalid_button:${b?.id}`)
+    }
+  }
+  // Unverified medical / guaranteed whitening guard
+  if (/(guaranteed\s+whiten|100%\s+cure|permanent\s+skin\s+colour|dermatologically\s+tested)/i.test(text || '')) {
+    issues.push('unverified_claim')
+  }
+  return { valid: issues.length === 0, issues }
+}
+
 /**
- * Process a single incoming WhatsApp message through the hybrid deterministic + Gemini engine.
- * Returns a structured execution plan for api/whatsapp.js (reply text, buttons, optional media,
- * updated chat fields, order creation payload, handover flag, and followup actions).
+ * Process a single incoming WhatsApp message through the unified hybrid deterministic + Gemini engine.
+ * Returns a structured execution plan + full AI observability debug trace for api/whatsapp.js & Admin Console.
  */
 export async function processSalesTurn({
   message,
@@ -270,9 +342,11 @@ export async function processSalesTurn({
   knowledgeMap = DEFAULT_KNOWLEDGE,
   mediaLibrary = DEFAULT_MEDIA,
   settings = DEFAULT_SETTINGS,
+  catalogProducts = STOREFRONT_PRODUCTS,
   apiKey = process.env.GEMINI_API_KEY,
   geminiCaller = callGeminiStructured
 }) {
+  const startedAt = Date.now()
   const { btnId, body, referralAdId, ctwaClid, msgType } = extractIncoming(message)
   const phone = message?.from || chat?.phone || ''
 
@@ -283,6 +357,7 @@ export async function processSalesTurn({
 
   // 2. Resolve campaign & product (preserving initial_ad_id while allowing switching products!)
   const { campaign, source: productSource } = resolveCampaign({ referralAdId, btnId, body, chat, campaigns })
+  const hasSelectedProduct = productSource !== 'default'
   const knowledge = knowledgeMap?.[campaign.product_id] || DEFAULT_KNOWLEDGE[campaign.product_id] || DEFAULT_KNOWLEDGE.BRIDAL_COMBO
   const currentStage = chat?.sales_stage || (chat?.stage === 'address' || chat?.stage === 'pinky:address' ? 'COLLECTING_ORDER_DETAILS' : chat?.stage === 'order' ? 'ORDER_CONFIRMED' : chat?.stage === 'manual' ? 'HUMAN_HANDOVER' : 'NEW_LEAD')
   const sentMedia = Array.isArray(chat?.sent_media_categories) ? [...chat.sent_media_categories] : []
@@ -293,11 +368,11 @@ export async function processSalesTurn({
     initial_ad_id: chat?.initial_ad_id || referralAdId || null,
     latest_ad_id: referralAdId || chat?.latest_ad_id || null,
     ctwa_clid: ctwaClid || chat?.ctwa_clid || null,
-    active_product_id: campaign.product_id,
-    active_campaign_id: campaign.id
+    active_product_id: hasSelectedProduct ? campaign.product_id : (chat?.active_product_id || null),
+    active_campaign_id: hasSelectedProduct ? campaign.id : (chat?.active_campaign_id || null)
   }
 
-  // Helper to package every return consistently
+  // Helper to package every return consistently + run mandatory Response Quality Gate + Debug Trace
   const respond = ({
     text,
     buttons = null,
@@ -305,6 +380,8 @@ export async function processSalesTurn({
     nextStage = currentStage,
     intents = ['UNKNOWN'],
     aiUsed = false,
+    responseSource = 'DETERMINISTIC',
+    geminiModel = null,
     handover = false,
     handoverReason = null,
     optedOut = false,
@@ -313,7 +390,30 @@ export async function processSalesTurn({
     scheduleFollowups = false,
     updatedDraft = draft
   }) => {
-    const finalText = text && /[\u0d80-\u0dff]/u.test(text) ? cleanSinhala(text) : text
+    let finalText = text && /[\u0d80-\u0dff]/u.test(text) ? cleanSinhala(text) : text
+    let finalButtons = buttons
+    let validation = validateOutgoingResponse({
+      text: finalText,
+      buttons: finalButtons,
+      intents,
+      mode,
+      productId: attribution.active_product_id,
+      activeCampaign: campaign
+    })
+
+    // Self-heal if quality gate ever catches an issue (never send English fallback to Sinhala/Tamil customer!)
+    if (!validation.valid) {
+      finalText = pickStyle(mode, {
+        en: `Thank you for messaging AM Soul Mate 🌸 How can I help you today? You can ask about any product or browse ${settings.website_url}.`,
+        si: `AM Soul Mate වෙත පණිවිඩයක් එවූවාට ස්තුතියි 🌸 අද ඔබට මොන නිෂ්පාදනය ගැනද දැනගන්න අවශ්‍ය? අපේ සියලු නිෂ්පාදන ${settings.website_url} හි ඇත.`,
+        singlish: `AM Soul Mate ekata message kalata thanks 🌸 Ada oyata mona product eka ganada danaganna one? Ape products okkoma ${settings.website_url} eke balanna puluwan.`,
+        ta: `AM Soul Mate-க்கு செய்தி அனுப்பியதற்கு நன்றி 🌸 இன்று எந்த தயாரிப்பு பற்றி தெரிந்துகொள்ள விரும்புகிறீர்கள்? எமது தயாரிப்புகள்: ${settings.website_url}.`,
+        tamilish: `AM Soul Mate-ku message pannathukku thanks 🌸 Inniku entha product pathi therinjukkanum? Enga products ellam ${settings.website_url}-la paarkalam.`
+      })
+      finalButtons = getActionButtons(mode, 'discovery')
+      validation = validateOutgoingResponse({ text: finalText, buttons: finalButtons, intents, mode, productId: attribution.active_product_id, activeCampaign: campaign })
+    }
+
     if (media?.category && !sentMedia.includes(media.category)) sentMedia.push(media.category)
     const legacyStage = handover
       ? 'manual'
@@ -323,20 +423,39 @@ export async function processSalesTurn({
           ? 'order'
           : nextStage === 'COLLECTING_ORDER_DETAILS'
             ? (campaign.product_id === 'PINKY_CREAM' ? 'pinky:address' : 'address')
-            : (campaign.product_id === 'PINKY_CREAM' ? 'pinky:details' : 'details')
+            : (attribution.active_product_id === 'PINKY_CREAM' ? 'pinky:details' : 'details')
 
     return {
       text: finalText,
-      buttons,
+      buttons: finalButtons,
       media,
       intents,
       aiUsed,
+      responseSource,
       handover,
       handoverReason,
       optedOut,
       createOrder,
       cancelFollowups,
       scheduleFollowups,
+      validation,
+      debugTrace: {
+        timestamp: new Date().toISOString(),
+        detected_language: langProfile.detected_language,
+        preferred_script: langProfile.preferred_script,
+        response_mode: mode,
+        language_confidence: langProfile.language_confidence,
+        intents,
+        active_product_id: attribution.active_product_id,
+        product_source: productSource,
+        stage_before: currentStage,
+        stage_after: nextStage,
+        response_source: responseSource,
+        gemini_model: geminiModel,
+        validation_passed: validation.valid,
+        validation_issues: validation.issues,
+        processing_ms: Date.now() - startedAt
+      },
       chatPatch: {
         ...attribution,
         lang: langProfile.preferred_language || langProfile.detected_language,
@@ -825,17 +944,75 @@ export async function processSalesTurn({
     })
   }
 
-  // 16a. Explicit "Other Products / Catalog" button
-  if (btnId === 'pick_catalog') {
+  // 16a. NEW PRODUCTS INQUIRY ("monada aluth products", "pudhu products enna", "new products")
+  // Never invents new launches and NEVER promotes Bridal Combo unless explicitly flagged is_new!
+  if (intents.includes('NEW_PRODUCTS_INQUIRY')) {
+    const verifiedNew = (Array.isArray(catalogProducts) ? catalogProducts : []).filter(p => p.is_new === true)
+    if (verifiedNew.length > 0) {
+      const listTxt = verifiedNew.slice(0, 5).map(p => `• ${p.name} (${p.size || ''}) — ${fmtLkr(p.price)}`).join('\n')
+      return respond({
+        text: pickStyle(mode, {
+          en: `Here are our newly launched AM Soul Mate products 🌸\n\n${listTxt}\n\n🌐 Full range: ${settings.website_url}\nWhich one would you like to know more about?`,
+          si: `අපේ අලුතින් හඳුන්වා දුන් නිෂ්පාදන මෙන්න 🌸\n\n${listTxt}\n\n🌐 සියලු විස්තර: ${settings.website_url}\nමේවායින් මොන නිෂ්පාදනය ගැනද දැනගන්න කැමති?`,
+          singlish: `Ape aluthin handunwa dunna products menna 🌸\n\n${listTxt}\n\n🌐 Website: ${settings.website_url}\nMewa walin mona product eka ganada danaganna one?`,
+          ta: `எமது புதிய தயாரிப்புகள் இதோ 🌸\n\n${listTxt}\n\n🌐 முழு விவரம்: ${settings.website_url}\nஇவற்றில் எதைப் பற்றி மேலும் தெரிந்துகொள்ள விரும்புகிறீர்கள்?`,
+          tamilish: `Enga pudhu products idho 🌸\n\n${listTxt}\n\n🌐 Website: ${settings.website_url}\nIdhula entha product pathi details venum?`
+        }),
+        buttons: getActionButtons(mode, 'new_products'),
+        nextStage: 'NEW_PRODUCT_DISCOVERY',
+        intents: ['NEW_PRODUCTS_INQUIRY']
+      })
+    }
     return respond({
       text: pickStyle(mode, {
-        en: `Here are our most popular 100% Sri Lankan herbal skincare products 🌸\n\n• Bridal Combo (5 full-size items + FREE Lip Balm) — Rs. 9,799\n• Pinky Whitening Face Cream (40g) — Rs. 4,800\n• Pure Kumkumadi Serum — Rs. 1,500\n• Hair Growth Combo — Rs. 2,300\n\n🌐 Full catalog: ${settings.website_url}\nWhich product would you like details on?`,
-        si: `අපේ වැඩිම ඉල්ලුමක් ඇති 100% ශ්‍රී ලාංකික හර්බල් නිෂ්පාදන 🌸\n\n• Bridal Combo (නිෂ්පාදන 5 + නොමිලේ Lip Balm) — රු. 9,799\n• Pinky Whitening Face Cream (40g) — රු. 4,800\n• Pure Kumkumadi Serum — රු. 1,500\n• Hair Growth Combo — රු. 2,300\n\n🌐 සියලු නිෂ්පාදන: ${settings.website_url}\nඔබට මොන නිෂ්පාදනය ගැනද විස්තර අවශ්‍ය?`,
-        ta: `எமது பிரபலமான 100% இலங்கை மூலிகை தயாரிப்புகள் 🌸\n\n• Bridal Combo (5 முழு அளவு + இலவச Lip Balm) — Rs. 9,799\n• Pinky Whitening Face Cream (40g) — Rs. 4,800\n• Pure Kumkumadi Serum — Rs. 1,500\n• Hair Growth Combo — Rs. 2,300\n\n🌐 முழு விபரம்: ${settings.website_url}\nஎந்த தயாரிப்பு பற்றி தெரிந்துகொள்ள விரும்புகிறீர்கள்?`
+        en: `You're asking about newly launched products, right? 😊 We don't have any verified new launches listed right now — would you like me to show our current herbal skincare & haircare catalogue (${settings.website_url})?`,
+        si: `ඔයා අහන්නේ අපේ අලුතින් හඳුන්වා දුන් products ගැන නේද? 😊 අලුත් products ගැන තහවුරු කළ විස්තර දැනට ලබාගත නොහැකියි. අපේ දැනට තියෙන products පෙන්වන්නද?`,
+        singlish: `Oya ahanne ape aluthin awilla thiyena products gana neda? 😊 Aluth products gana verified details danata naha — ape danata thiyena herbal products tika pennannada?`,
+        ta: `நீங்கள் புதிதாக அறிமுகப்படுத்தப்பட்ட தயாரிப்புகள் பற்றி கேட்கிறீர்களா? 😊 புதிய தயாரிப்புகள் பற்றிய உறுதிப்படுத்தப்பட்ட தகவல் தற்போது இல்லை. எமது தற்போதைய தயாரிப்புகளைக் காட்டட்டுமா?`,
+        tamilish: `Neenga pudhu products pathi kekkuringala? 😊 Pudhu launches pathi verified details ippo illa — enga current herbal products list-a anuppattuma?`
+      }),
+      buttons: getActionButtons(mode, 'new_products'),
+      nextStage: 'NEW_PRODUCT_DISCOVERY',
+      intents: ['NEW_PRODUCTS_INQUIRY']
+    })
+  }
+
+  // 16b. GENERAL / OTHER PRODUCTS DISCOVERY ("wena products monada", "monada products", "vera products iruka", "Other Products" button)
+  if (btnId === 'pick_catalog' || intents.includes('OTHER_PRODUCTS_INQUIRY') || intents.includes('GENERAL_PRODUCT_DISCOVERY')) {
+    const liveItems = (Array.isArray(catalogProducts) && catalogProducts.length ? catalogProducts : [])
+    const topItems = liveItems.slice(0, 6).map(p => `• ${p.name} (${p.size || ''}) — ${fmtLkr(p.price)}`).join('\n')
+    const count = liveItems.length || 22
+    return respond({
+      text: pickStyle(mode, {
+        en: `Here are some popular items from our ${count}-product Sri Lankan herbal catalogue 🌸\n\n${topItems}\n\n🌐 Browse all ${count} products: ${settings.website_url}\nTell me the name of any product for photos, usage, or pricing!`,
+        si: `අපේ ශ්‍රී ලාංකික හර්බල් නිෂ්පාදන ${count} අතරින් ජනප්‍රිය නිෂ්පාදන කිහිපයක් 🌸\n\n${topItems}\n\n🌐 සියලුම නිෂ්පාදන බලන්න: ${settings.website_url}\nඕනෑම නිෂ්පාදනයක නම කියන්න — ඡායාරූප සහ විස්තර එවන්නම්!`,
+        singlish: `Ape Sri Lankan herbal products ${count} atharin popular items tikak menna 🌸\n\n${topItems}\n\n🌐 Okkoma products balanna: ${settings.website_url}\nOnama product ekaka nama kiyanna — photo ekka details ewannam!`,
+        ta: `எமது ${count} இலங்கை மூலிகை தயாரிப்புகளில் சில பிரபலமானவை 🌸\n\n${topItems}\n\n🌐 அனைத்து தயாரிப்புகள்: ${settings.website_url}\nஎந்த தயாரிப்பின் பெயரையும் சொல்லுங்கள் — புகைப்படம் & விவரம் அனுப்புகிறேன்!`,
+        tamilish: `Enga ${count} Sri Lankan herbal products-la popular items sila idho 🌸\n\n${topItems}\n\n🌐 Ellam products paarka: ${settings.website_url}\nEntha product name venalum sollunga — photo oda details anuppuven!`
+      }),
+      buttons: getActionButtons(mode, 'discovery'),
+      nextStage: 'PRODUCT_DISCOVERY',
+      intents: intents.includes('OTHER_PRODUCTS_INQUIRY') ? ['OTHER_PRODUCTS_INQUIRY'] : ['GENERAL_PRODUCT_DISCOVERY']
+    })
+  }
+
+  // 16c. PRODUCT COMPARISON ("compare", "bridal vs pinky", "mokakda hoda")
+  if (intents.includes('PRODUCT_COMPARISON')) {
+    const bridal = (campaigns || DEFAULT_CAMPAIGNS).find(c => c.product_id === 'BRIDAL_COMBO')
+    const pinky = (campaigns || DEFAULT_CAMPAIGNS).find(c => c.product_id === 'PINKY_CREAM')
+    const bPrice = fmtLkr(bridal?.selling_price || 9799)
+    const pPrice = fmtLkr(pinky?.selling_price || 4800)
+    return respond({
+      text: pickStyle(mode, {
+        en: `Here's a quick comparison 🌸\n\n1️⃣ Pinky Whitening Face Cream (40g) — ${pPrice}: Great if you want one daily glow & spot-care face cream.\n2️⃣ Bridal Combo (5 full-size products + FREE ${bridal?.complimentary_gift || 'Lip Balm'}) — ${bPrice}: Full morning & night skincare routine (Face Wash, Rose Toner, Kumkumadi Serum, Butterfly Pea Gel + Pinky Cream).\n\nBoth include FREE islandwide delivery! Which suits you better?`,
+        si: `කෙටි සැසඳීමක් මෙන්න 🌸\n\n1️⃣ Pinky Whitening Face Cream (40g) — ${pPrice}: දිනපතා පාවිච්චියට තනි face cream එකක් විතරක් ඕන නම් හොඳයි.\n2️⃣ Bridal Combo (නිෂ්පාදන 5 + නොමිලේ ${bridal?.complimentary_gift || 'Lip Balm'}) — ${bPrice}: සම්පූර්ණ උදේ/රාත්‍රී සම සත්කාර පැක් එකක් ඕන නම් වඩාත් සුදුසුයි.\n\nදෙකටම දිවයින පුරා ඩිලිවරි නොමිලේ! ඔයාට කොයි එකද වඩා ගැළපෙන්නේ?`,
+        singlish: `Podi comparison ekak menna 🌸\n\n1️⃣ Pinky Whitening Face Cream (40g) — ${pPrice}: Daily use karanna single face cream ekak witharak ona nam hondai.\n2️⃣ Bridal Combo (products 5 + FREE ${bridal?.complimentary_gift || 'Lip Balm'}) — ${bPrice}: Full skincare routine ekakma ona nam best value.\n\nDekatama islandwide delivery FREE! Oyata koi ekada set wenne?`,
+        ta: `சிறிய ஒப்பீடு இதோ 🌸\n\n1️⃣ Pinky Whitening Face Cream (40g) — ${pPrice}: தினசரி பயன்பாட்டிற்கு ஒரு face cream மட்டும் போதும் என்றால் சிறந்தது.\n2️⃣ Bridal Combo (5 முழு அளவு + இலவச ${bridal?.complimentary_gift || 'Lip Balm'}) — ${bPrice}: முழுமையான காலை/இரவு சரும பராமரிப்புத் தொகுப்பு.\n\nஇரண்டிற்கும் இலவச டெலிவரி! உங்களுக்கு எது பொருத்தமாக இருக்கும்?`,
+        tamilish: `Chinna comparison idho 🌸\n\n1️⃣ Pinky Whitening Face Cream (40g) — ${pPrice}: Daily use-ku single face cream mattum venum na super.\n2️⃣ Bridal Combo (5 full-size + FREE ${bridal?.complimentary_gift || 'Lip Balm'}) — ${bPrice}: Complete morning/night skincare routine.\n\nRendukkum FREE delivery irukku! Unga-ku edhu best-a irukkum?`
       }),
       buttons: getActionButtons(mode, 'welcome_picker'),
       nextStage: 'ENGAGED',
-      intents: ['PRODUCT_INQUIRY']
+      intents: ['PRODUCT_COMPARISON']
     })
   }
 
@@ -931,28 +1108,47 @@ export async function processSalesTurn({
         : null
       return respond({
         text: aiOut.responseText,
-        buttons: getActionButtons(mode, 'offer'),
+        buttons: hasSelectedProduct ? getActionButtons(mode, 'offer') : getActionButtons(mode, 'discovery'),
         media: aiMedia,
         nextStage: aiOut.nextConversationStage || 'ENGAGED',
         intents: aiOut.intents,
         aiUsed: true,
+        responseSource: 'GEMINI',
+        geminiModel: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
         scheduleFollowups: true
       })
     }
   }
 
-  // 18. DETERMINISTIC FALLBACK (when Gemini is unavailable, disabled, or returned invalid output)
+  // 18. SAFE RELEVANT FALLBACK (NEVER pushes unrelated Bridal Combo promo in English!)
+  if (hasSelectedProduct) {
+    return respond({
+      text: pickStyle(mode, {
+        en: `I'd love to help with our ${campaign.product_id === 'BRIDAL_COMBO' ? 'Bridal Combo' : 'Pinky Whitening Face Cream (40g)'} (${priceText}) 🌸 Tap below for details, how to use, or to order — or let me know what you'd like to ask!`,
+        si: `අපේ ${campaign.product_id === 'BRIDAL_COMBO' ? 'Bridal Combo එක' : 'Pinky Whitening Face Cream (40g) එක'} (${priceText}) ගැන උදව් කරන්න සූදානම් 🌸 පහත බොත්තමක් ඔබන්න හෝ ඔබේ ප්‍රශ්නය මෙහි එවන්න!`,
+        singlish: `Ape ${campaign.product_id === 'BRIDAL_COMBO' ? 'Bridal Combo eka' : 'Pinky Whitening Face Cream (40g) eka'} (${priceText}) gana help karanna puluwan 🌸 Pahala button ekak obanna nathnam oya ahanna ona de kiyanna!`,
+        ta: `எமது ${campaign.product_id === 'BRIDAL_COMBO' ? 'Bridal Combo' : 'Pinky Whitening Face Cream (40g)'} (${priceText}) பற்றி உதவத் தயார் 🌸 கீழே உள்ள பட்டனை அழுத்தவும் அல்லது உங்கள் கேள்வியை அனுப்பவும்!`,
+        tamilish: `Enga ${campaign.product_id === 'BRIDAL_COMBO' ? 'Bridal Combo' : 'Pinky Whitening Face Cream (40g)'} (${priceText}) pathi help panna ready 🌸 Keela irukkura button press pannunga illa unga question kelunga!`
+      }),
+      buttons: getActionButtons(mode, 'offer'),
+      nextStage: 'ENGAGED',
+      intents,
+      responseSource: 'FALLBACK',
+      scheduleFollowups: true
+    })
+  }
+
   return respond({
     text: pickStyle(mode, {
-      en: `Thank you for your message! 🌸 Our ${campaign.product_id === 'BRIDAL_COMBO' ? 'Bridal Combo' : 'Pinky Whitening Face Cream (40g)'} is ${priceText}${campaign.free_delivery ? ' with FREE islandwide delivery' : ''}. Tap below for details, usage, or to order — or tap Chat with team for personal assistance!`,
-      si: `ඔබේ පණිවිඩයට ස්තුතියි! 🌸 අපගේ ${campaign.product_id === 'BRIDAL_COMBO' ? 'Bridal Combo එක' : 'Pinky Whitening Face Cream (40g) එක'} ${priceText}${campaign.free_delivery ? ' (නොමිලේ ඩිලිවරි)' : ''}. විස්තර හෝ ඇණවුම් සඳහා පහත බොත්තමක් ඔබන්න!`,
-      singlish: `Message ekata thanks! 🌸 Ape ${campaign.product_id === 'BRIDAL_COMBO' ? 'Bridal Combo eka' : 'Pinky Whitening Face Cream (40g) eka'} ${priceText}${campaign.free_delivery ? ' (FREE islandwide delivery)' : ''}. Details ho order danna pahala button ekak obanna!`,
-      ta: `உங்கள் செய்திக்கு நன்றி! 🌸 எமது ${campaign.product_id === 'BRIDAL_COMBO' ? 'Bridal Combo' : 'Pinky Whitening Face Cream (40g)'} விலை ${priceText}${campaign.free_delivery ? ' (இலவச டெலிவரி)' : ''}. விவரங்கள் அல்லது ஆர்டருக்கு கீழே உள்ள பட்டனை அழுத்தவும்!`,
-      tamilish: `Message-ku thanks! 🌸 Enga ${campaign.product_id === 'BRIDAL_COMBO' ? 'Bridal Combo' : 'Pinky Whitening Face Cream (40g)'} ${priceText}${campaign.free_delivery ? ' (FREE delivery)' : ''}. Details illa order-ku keela irukkura button press pannunga!`
+      en: `I want to make sure I help you with the right product 😊 Are you looking for a specific skincare/haircare item, or would you like to browse our full herbal catalogue (${settings.website_url})?`,
+      si: `ඔබට නිවැරදිව උදව් කරන්න කැමතියි 😊 ඔබ සොයන්නේ විශේෂිත නිෂ්පාදනයක් ගැනද, නැත්නම් අපේ සියලු නිෂ්පාදන බලන්නද (${settings.website_url})?`,
+      singlish: `Oyata hariyata udaw karanna one 😊 Oya hoyanne wishesha product ekak ganada, nathnam ape okkoma herbal products balannada (${settings.website_url})?`,
+      ta: `உங்களுக்குச் சரியாக உதவ விரும்புகிறேன் 😊 குறிப்பிட்ட தயாரிப்பு பற்றி கேட்கிறீர்களா அல்லது எமது அனைத்து தயாரிப்புகளையும் பார்க்க விரும்புகிறீர்களா (${settings.website_url})?`,
+      tamilish: `Unga-ku correct-a help pannanum 😊 Neenga specific product pathi kekkuringala illa enga full herbal catalogue paarkalama (${settings.website_url})?`
     }),
-    buttons: getActionButtons(mode, 'offer'),
-    nextStage: 'ENGAGED',
+    buttons: getActionButtons(mode, 'discovery'),
+    nextStage: 'BROWSING',
     intents,
-    scheduleFollowups: true
+    responseSource: 'FALLBACK'
   })
 }

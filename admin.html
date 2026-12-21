@@ -566,12 +566,19 @@
               <span class="text-[10px] text-brand-goldLight">Safe test — sends 0 real messages</span>
             </div>
             <form onsubmit="runReplyPreview(event)" class="p-4 space-y-3 text-xs">
-              <div class="grid grid-cols-2 gap-2">
-                <select id="simProduct" class="px-3 py-2 rounded-xl border border-gray-200 bg-gray-50">
+              <div class="grid grid-cols-3 gap-2">
+                <select id="simProduct" class="px-2.5 py-2 rounded-xl border border-gray-200 bg-gray-50">
+                  <option value="">No Product Context</option>
                   <option value="BRIDAL_COMBO">Context: Bridal Combo</option>
                   <option value="PINKY_CREAM">Context: Pinky Cream (40g)</option>
                 </select>
-                <input type="text" id="simAdId" placeholder="Optional Ad ID" class="px-3 py-2 rounded-xl border border-gray-200 bg-gray-50">
+                <select id="simLang" class="px-2.5 py-2 rounded-xl border border-gray-200 bg-gray-50">
+                  <option value="">Auto-Detect Lang</option>
+                  <option value="en">Force EN</option>
+                  <option value="si">Force සිංහල</option>
+                  <option value="ta">Force தமிழ்</option>
+                </select>
+                <input type="text" id="simAdId" placeholder="Optional Ad ID" class="px-2.5 py-2 rounded-xl border border-gray-200 bg-gray-50">
               </div>
               <div class="flex gap-2">
                 <input type="text" id="simInput" required placeholder="Try: mek kyda / ithu ewlwu / price eka kyda delivery free da" class="flex-1 px-3 py-2 rounded-xl border border-gray-200 bg-gray-50">
@@ -625,6 +632,31 @@
           <div class="px-4 pb-4 border-t border-gray-100 pt-4 space-y-3 text-xs">
             <div class="font-serif font-bold text-sm text-brand-dark">WhatsApp Media Library (Images &amp; Videos sent automatically)</div>
             <div id="salesMediaGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+          </div>
+        </div>
+
+        <!-- AI Observability & Decision Debug Log -->
+        <div class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+          <div class="p-4 bg-brand-emerald text-white flex items-center justify-between">
+            <h4 class="font-serif font-bold text-sm">AI Observability &amp; Decision Debug Logs (Recent 30)</h4>
+            <span class="text-[11px] text-brand-goldLight">Inspect language, intent, source (GEMINI / DETERMINISTIC / FALLBACK) &amp; validation</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-[11px]">
+              <thead class="bg-gray-50 text-gray-500 uppercase text-[10px] border-b border-gray-200">
+                <tr>
+                  <th class="p-2.5">Time</th>
+                  <th class="p-2.5">Redacted Input</th>
+                  <th class="p-2.5">Lang / Script</th>
+                  <th class="p-2.5">Intents</th>
+                  <th class="p-2.5">Product / Stage</th>
+                  <th class="p-2.5">Source &amp; Validation</th>
+                </tr>
+              </thead>
+              <tbody id="salesDebugLogsBody" class="divide-y divide-gray-100">
+                <tr><td colspan="6" class="p-4 text-center text-gray-400">No debug logs recorded yet.</td></tr>
+              </tbody>
+            </table>
           </div>
         </div>
 
@@ -1292,6 +1324,7 @@
     let waMedia = [];
     let waSettings = {};
     let waAnalytics = {};
+    let waDebugLogs = [];
     let waSelectedPhone = null;
     let waPollTimer = null;
 
@@ -1344,6 +1377,7 @@
         waMedia = data.media || [];
         waSettings = data.settings || {};
         waAnalytics = data.analytics || {};
+        waDebugLogs = data.debugLogs || [];
         const badge = document.getElementById('waDbBadge');
         badge.textContent = data.dbConnected ? '● Cloud DB Live (Supabase)' : '● Connected (Memory Mode)';
         badge.className = data.dbConnected
@@ -1930,6 +1964,27 @@
           </form>
         `).join('');
       }
+      const dBody = el('salesDebugLogsBody');
+      if (dBody) {
+        dBody.innerHTML = waDebugLogs.length
+          ? waDebugLogs.map(ev => {
+              const m = ev.meta || {};
+              const dt = ev.created_at ? new Date(ev.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
+              const badge = m.validation_passed === false
+                ? '<span class="px-1.5 py-0.5 rounded bg-red-100 text-red-700 font-bold">FAIL</span>'
+                : '<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 font-bold">PASS</span>';
+              return `
+                <tr class="hover:bg-gray-50">
+                  <td class="p-2.5 whitespace-nowrap text-gray-500">${escHtml(dt)}</td>
+                  <td class="p-2.5 max-w-[200px] truncate font-medium text-gray-800">${escHtml(m.redacted_input || '—')}</td>
+                  <td class="p-2.5 whitespace-nowrap">${escHtml(m.detected_language || ev.lang || '—')} (${escHtml(m.preferred_script || '—')})</td>
+                  <td class="p-2.5 text-brand-emerald font-semibold">${escHtml((m.intents || []).join(', ') || '—')}</td>
+                  <td class="p-2.5 whitespace-nowrap">${escHtml(m.active_product_id || 'None')} → ${escHtml(m.stage_after || '—')}</td>
+                  <td class="p-2.5 whitespace-nowrap">${escHtml(m.response_source || '—')} ${badge} ${m.processing_ms ? `(${m.processing_ms}ms)` : ''}</td>
+                </tr>`;
+            }).join('')
+          : '<tr><td colspan="6" class="p-4 text-center text-gray-400">No debug logs recorded yet.</td></tr>';
+      }
     };
 
     window.saveSalesMedia = async function(e, id) {
@@ -2019,15 +2074,17 @@
         body: JSON.stringify({
           action: 'preview_reply',
           text: document.getElementById('simInput').value.trim(),
-          productId: document.getElementById('simProduct').value,
+          productId: document.getElementById('simProduct').value || null,
+          lang: document.getElementById('simLang').value || null,
           adId: document.getElementById('simAdId').value.trim() || null
         })
       });
       const data = await r.json().catch(() => ({}));
       if (!r.ok) { out.textContent = 'Error: ' + (data.error || r.status); return; }
       const p = data.preview || {};
+      const dt = p.debugTrace || {};
       const btns = (p.buttons || []).map(b => `[${b.title}]`).join('  ');
-      out.textContent = `Stage: ${p.chatPatch?.sales_stage} | Lang: ${p.chatPatch?.detected_language} (${p.chatPatch?.preferred_script}) | Intents: ${(p.intents || []).join(', ')} | AI Used: ${p.aiUsed ? 'Gemini' : 'Deterministic (0 cost)'}\n\n${p.text || ''}${btns ? '\n\nButtons: ' + btns : ''}${p.media ? '\nMedia: ' + p.media.category : ''}`;
+      out.textContent = `Stage: ${dt.stage_before} → ${dt.stage_after} | Lang: ${dt.detected_language} (${dt.preferred_script}, conf:${dt.language_confidence}) | Intents: ${(p.intents || []).join(', ')} | Product: ${dt.active_product_id || 'None'} | Source: ${dt.response_source} | Valid: ${dt.validation_passed ? 'PASS' : 'FAIL'} (${dt.processing_ms}ms)\n\n${p.text || ''}${btns ? '\n\nButtons: ' + btns : ''}${p.media ? '\nMedia: ' + p.media.category : ''}`;
     };
 
     window.triggerFollowupsNow = async function() {

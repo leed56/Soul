@@ -138,6 +138,9 @@ export default async function handler(req, res) {
         listEvents(300, env)
       ])
       const analytics = computeAnalytics({ chats, orders, campaigns, events })
+      const debugLogs = events
+        .filter(e => e.event_type === 'message_in' || e.event_type === 'new_lead')
+        .slice(0, 30)
       return res.status(200).json({
         dbConnected: isDbConfigured(env),
         chats,
@@ -146,7 +149,8 @@ export default async function handler(req, res) {
         knowledge,
         media,
         settings,
-        analytics
+        analytics,
+        debugLogs
       })
     }
 
@@ -266,13 +270,21 @@ export default async function handler(req, res) {
           listMedia(env),
           getAutomationSettings(env)
         ])
+        const simChat = (body.productId || body.lang || body.stage)
+          ? {
+              active_product_id: body.productId || null,
+              preferred_language: body.lang || null,
+              explicit_language_preference: body.lang || null,
+              sales_stage: body.stage || 'ENGAGED'
+            }
+          : null
         const plan = await processSalesTurn({
           message: {
             from: '94700000000',
             text: { body: String(body.text || '').trim() },
             referral: body.adId ? { source_id: String(body.adId) } : undefined
           },
-          chat: body.productId ? { active_product_id: body.productId, sales_stage: 'ENGAGED' } : null,
+          chat: simChat,
           campaigns,
           knowledgeMap,
           mediaLibrary,

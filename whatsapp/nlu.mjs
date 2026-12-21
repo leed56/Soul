@@ -6,14 +6,21 @@ import { SYNONYM_DICTIONARY } from './config.mjs'
 import { hasForeignScript, cleanSinhala } from './language.mjs'
 
 export const ALLOWED_INTENTS = new Set([
-  'GREETING', 'LANGUAGE_SELECTION', 'PRODUCT_INQUIRY', 'PRICE_INQUIRY',
-  'PRODUCT_CONTENTS', 'INGREDIENT_INQUIRY', 'USAGE_INSTRUCTIONS', 'PRODUCT_SUITABILITY',
-  'RESULTS_INQUIRY', 'PRODUCT_COMPARISON', 'PRODUCT_AUTHENTICITY', 'CUSTOMER_REVIEWS',
-  'REQUEST_PRODUCT_PHOTO', 'REQUEST_PRODUCT_VIDEO', 'LOCATION_INQUIRY', 'DELIVERY_INQUIRY',
-  'PAYMENT_INQUIRY', 'DISCOUNT_REQUEST', 'PRICE_OBJECTION', 'PURCHASE_INTENT',
-  'QUANTITY_UPDATE', 'PROVIDE_CUSTOMER_DETAILS', 'ORDER_CONFIRMATION', 'ORDER_MODIFICATION',
-  'ORDER_CANCELLATION', 'ORDER_TRACKING', 'COMPLAINT', 'ADVERSE_REACTION',
-  'HUMAN_AGENT_REQUEST', 'NOT_INTERESTED', 'UNSUBSCRIBE', 'UNKNOWN'
+  'GREETING', 'LANGUAGE_SELECTION',
+  'GENERAL_PRODUCT_DISCOVERY', 'NEW_PRODUCTS_INQUIRY', 'OTHER_PRODUCTS_INQUIRY',
+  'POPULAR_PRODUCTS_INQUIRY', 'PRODUCT_SEARCH', 'PRODUCT_INQUIRY',
+  'PRICE_INQUIRY', 'PRODUCT_PRICE', 'PRODUCT_DETAILS', 'PRODUCT_CONTENTS',
+  'PRODUCT_COMPARISON', 'INGREDIENT_INQUIRY', 'INGREDIENTS',
+  'USAGE_INSTRUCTIONS', 'HOW_TO_USE', 'PRODUCT_SUITABILITY', 'RESULTS_INQUIRY',
+  'STOCK_AVAILABILITY', 'PRODUCT_AUTHENTICITY', 'AUTHENTICITY', 'CUSTOMER_REVIEWS',
+  'REQUEST_PRODUCT_PHOTO', 'REQUEST_PRODUCT_VIDEO',
+  'LOCATION_INQUIRY', 'BUSINESS_LOCATION',
+  'DELIVERY_INQUIRY', 'DELIVERY_AVAILABILITY', 'DELIVERY_PRICE', 'DELIVERY_TIME',
+  'PAYMENT_INQUIRY', 'PAYMENT_METHOD', 'DISCOUNT_REQUEST', 'PRICE_OBJECTION',
+  'PURCHASE_INTENT', 'QUANTITY_UPDATE', 'PROVIDE_CUSTOMER_DETAILS', 'CUSTOMER_DETAILS',
+  'ORDER_CONFIRMATION', 'ORDER_MODIFICATION', 'ORDER_CANCELLATION', 'ORDER_TRACKING',
+  'COMPLAINT', 'ADVERSE_REACTION', 'HUMAN_AGENT_REQUEST', 'HUMAN_AGENT',
+  'NOT_INTERESTED', 'UNSUBSCRIBE', 'UNKNOWN'
 ])
 
 export const ALLOWED_BACKEND_ACTIONS = new Set([
@@ -141,7 +148,10 @@ export function classifyDeterministicIntents(text, btnId = '', currentStage = ''
 
   // Explicit stable button IDs
   if (btnId === 'lang_en' || btnId === 'lang_si' || btnId === 'lang_ta') return ['LANGUAGE_SELECTION']
-  if (btnId === 'pick_bridal' || btnId === 'pick_pinky' || btnId === 'pick_catalog') return ['PRODUCT_INQUIRY']
+  if (btnId === 'pick_bridal' || btnId === 'pick_pinky') return ['PRODUCT_INQUIRY']
+  if (btnId === 'pick_catalog') return ['OTHER_PRODUCTS_INQUIRY', 'GENERAL_PRODUCT_DISCOVERY']
+  if (btnId === 'pick_new') return ['NEW_PRODUCTS_INQUIRY']
+  if (btnId === 'act_compare') return ['PRODUCT_COMPARISON']
   if (btnId === 'act_details') return ['PRODUCT_INQUIRY', 'PRODUCT_CONTENTS']
   if (btnId === 'act_usage') return ['USAGE_INSTRUCTIONS']
   if (btnId === 'act_order' || btnId === 'order') return ['PURCHASE_INTENT']
@@ -169,6 +179,12 @@ export function classifyDeterministicIntents(text, btnId = '', currentStage = ''
     if (/^(cancel|no|epa|venam|එපා|ரத்து|வேண்டாம்)/i.test(raw)) return ['ORDER_CANCELLATION']
   }
 
+  // Product discovery intents (checked BEFORE generic fallback so "monada aluth products" NEVER becomes UNKNOWN!)
+  if (SYNONYM_DICTIONARY.newProducts.test(raw)) intents.push('NEW_PRODUCTS_INQUIRY')
+  if (SYNONYM_DICTIONARY.otherProducts.test(raw)) intents.push('OTHER_PRODUCTS_INQUIRY')
+  if (SYNONYM_DICTIONARY.generalDiscovery.test(raw)) intents.push('GENERAL_PRODUCT_DISCOVERY')
+  if (SYNONYM_DICTIONARY.compareProducts.test(raw)) intents.push('PRODUCT_COMPARISON')
+
   // Multi-intent detection (a single message can ask price + delivery + payment!)
   if (SYNONYM_DICTIONARY.tracking.test(raw)) intents.push('ORDER_TRACKING')
   if (SYNONYM_DICTIONARY.price.test(raw)) intents.push('PRICE_INQUIRY')
@@ -182,7 +198,7 @@ export function classifyDeterministicIntents(text, btnId = '', currentStage = ''
   if (SYNONYM_DICTIONARY.suitability.test(raw)) intents.push('PRODUCT_SUITABILITY')
   if (SYNONYM_DICTIONARY.results.test(raw)) intents.push('RESULTS_INQUIRY')
   if (SYNONYM_DICTIONARY.discount.test(raw)) {
-    intents.push(/expensive|ganan\s*wadi|romba\s*price|too\s*much|ගණන්\s*වැඩි/i.test(raw) ? 'PRICE_OBJECTION' : 'DISCOUNT_REQUEST')
+    intents.push(/expensive|ganan\s*wadi|godak\s*ganan|romba\s*price|vilai\s*athigam|too\s*much|ගණන්\s*වැඩි/i.test(raw) ? 'PRICE_OBJECTION' : 'DISCOUNT_REQUEST')
   }
   if (SYNONYM_DICTIONARY.photo.test(raw)) intents.push('REQUEST_PRODUCT_PHOTO')
   if (SYNONYM_DICTIONARY.video.test(raw)) intents.push('REQUEST_PRODUCT_VIDEO')

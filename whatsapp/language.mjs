@@ -1,14 +1,13 @@
-// AM Soul Mate — Sri Lankan Multilingual Language & Script Profiler
-// Supports: English (en), Sinhala script (si), Singlish (singlish), Tamil script (ta), Tamilish (tamilish)
+// AM Soul Mate — Advanced Sri Lankan Multilingual Language & Script Profiler
+// Supports: English, Sinhala script, Singlish (Romanized Sinhala), Tamil script, Tamilish/Tanglish,
+// broken English, mixed-language sentences, abbreviations, and unseen phonetic spellings.
+// CRITICAL RULE: Neutral greetings ("Hi", "Hello", "OK", "Yes") & English product names NEVER lock English.
 
-// Strict script gate: blocks Bengali (\u0980-\u09FF), Devanagari (\u0900-\u097F),
-// other non-SL Indic scripts, Cyrillic, Arabic, CJK, and replacement chars (\uFFFD).
 export function hasForeignScript(text) {
   if (!text) return true
   return /[\u0900-\u0B7F\u0C00-\u0D7F\u0E00-\u0EFF\u0400-\u06FF\u3000-\u9FFF\uAC00-\uD7AF\uFFFD]/u.test(text)
 }
 
-// Local Sri Lankan Sinhala tone & spelling sanitizer
 export function cleanSinhala(text) {
   return String(text || '')
     .replace(/ස්වභාවික/g, 'ස්වාභාවික')
@@ -19,76 +18,82 @@ export function cleanSinhala(text) {
     .trim()
 }
 
-const SINGLISH_RE = /\b(mek|meka|kyda|kiyd|kiyada|keeyada|mila|gana|ganan|kohomd|kohomada|kohmad|kohmd|koheda|kohda|pawichchi|pawichy|pawichi|krnne|krn|karanne|karanna|oyala|oya|mata|mage|ekak|dekak|thunak|ona|oni|one|ganna|puluwanda|puluvanda|thiyenwd|thiyenawa|thiyeda|thiyenne|tiyenne|tiynee|hondada|hodaida|hodada|hoda|aththatama|wadi|adu|dawas|kiyak|keeyak|yanawada|epa|epaa|passe|balamu|sudu|lapa|kurula|muna|sama|wistara|wisthara|ewanna|denna|akka|nangi|ayubowan|eka|ekakuth|da)\b/i
+// Comprehensive Sri Lankan Singlish lexical & morphological detector
+const SINGLISH_RE = /\b(mek|meka|meke|kyda|kiyd|kiydha|kiyada|keeyada|mila|gana|ganan|kohomd|kohomada|kohmad|kohmd|koheda|kohda|kohe|pawichchi|pawichy|pawichi|pavichi|krnne|krn|karanne|karanna|oyala|oya|mata|mage|ekak|dekak|thunak|hatharak|pahak|ona|oni|ganna|ganne|puluwanda|puluvanda|thiyenwd|thiyenawada|thiyenawa|thiyeda|thiyenne|tiyenne|tiynee|hondada|hodaida|hodada|hoda|hondama|aththatama|wadi|godak|adu|dawas|dawasata|kiyak|keeyak|yanawada|epa|epaa|passe|balamu|sudu|lapa|kurula|muna|sama|wistara|wisthara|ewanna|ewuwada|denna|akka|nangi|ayubowan|eka|ekakuth|monada|monawada|aluth|aluthin|awilla|wena|anith|thawa|pennanna|mokakda|keparakda|ude|rathri|inne|walada|walata|gedarata|genawada|nadda|danma|awada|salli|kandayama|kenek|da)\b/i
 
-const TAMILISH_RE = /\b(ithu|idhu|evvalavu|evalavu|ewlwu|evalo|evlo|ivelavu|ivlo|vilai|ethana|ninga|neenga|enga|ennga|irukinga|irukka|iruka|irukku|epdi|eppadi|panrathu|pananum|podanum|podu|enaku|enakku|onnu|rendu|moonu|venum|vendam|venam|sollunga|anuppunga|konjam|korakka|mudiyuma|romba|nalla|irukuma|naal|aagum|apram|pakalam|vanakkam|aama|enna|kidaikkuma|akka|thangachi)\b/i
+// Comprehensive Sri Lankan Tamilish / Tanglish lexical & morphological detector
+const TAMILISH_RE = /\b(ithu|idhu|ithula|evvalavu|evalavu|ewlwu|evalo|evlo|ivelavu|ivlo|vilai|ethana|ninga|neenga|enga|ennga|irukinga|irukingala|irukka|iruka|iruku|irukku|irukuma|epdi|eppadi|panrathu|pananum|panalama|pannathinga|podanum|podalama|podu|payanpaduthurathu|enaku|enakku|onnu|rendu|moonu|naalu|venum|vendam|venam|sollunga|anuppunga|anuppuvingala|anupiyacha|konjam|korakka|mudiyuma|romba|athigam|nalla|naal|aagum|apram|pakalam|vanakkam|vanakam|aama|enna|kidaikkuma|pudhu|puthu|vera|ellam|kadai|veetuku|vaanganum|vanthucha|eppo|varum|thangachi|free\s+ah|original\s+ah)\b/i
 
-// Strip common English product names before judging whether a message switched to English
+// Neutral greetings & brand/product tokens that MUST NOT lock a customer's language to English
+const NEUTRAL_GREETING_RE = /^(hi+|he+llo+|he+y+|ok|okay|yes|no|thanks?|thank\s*you|pls|please|good\s*(morning|afternoon|evening)|[\p{Emoji}\s.,!?]+)$/iu
+
 function stripProductTokens(text) {
   return String(text || '')
-    .replace(/\b(am\s*soul\s*mate|bridal\s*(combo|pack)|pinky(\s*whitening)?(\s*face)?\s*cream|lip\s*balm|kumkumadi|serum|toner|gel|face\s*wash|cod|free|delivery|price|order|rs\.?|lkr|4,?800|9,?799|40g|30g)\b/gi, ' ')
+    .replace(/\b(am\s*soul\s*mate|bridal\s*(combo|pack)|pinky(\s*whitening)?(\s*face)?\s*cream|lip\s*balm|kumkumadi|serum|toner|gel|face\s*wash|soap|scrub|hair\s*(oil|shampoo|combo)|foot\s*cream|cod|free|delivery|price|order|products?|new|rs\.?|lkr|4,?800|9,?799|40g|30g|colombo|kandy|jaffna|negombo|galle)\b/gi, ' ')
     .trim()
 }
 
-/**
- * Detect language, script, confidence, and Sri Lankan communication style.
- * Respects explicit preferred_language override and avoids accidental language switching.
- */
 export function detectLanguageProfile(text, prevProfile = {}, explicitChoice = null) {
   const raw = String(text || '').trim()
 
-  // 1. Explicit language button override always wins
+  // 1. Explicit language selection button always wins
   if (explicitChoice && ['en', 'si', 'ta'].includes(explicitChoice)) {
     const script = explicitChoice === 'si' ? 'sinhala' : explicitChoice === 'ta' ? 'tamil' : 'latin'
     return {
       detected_language: explicitChoice,
       preferred_language: explicitChoice,
+      explicit_language_preference: explicitChoice,
       preferred_script: script,
       language_confidence: 1.0,
       communication_style: explicitChoice === 'en' ? 'standard' : 'local_script',
-      response_mode: explicitChoice // 'en' | 'si' | 'ta' | 'singlish' | 'tamilish'
+      response_mode: explicitChoice
     }
   }
 
-  const prevLang = prevProfile?.preferred_language || prevProfile?.detected_language || prevProfile?.lang || null
+  const prevExplicit = prevProfile?.explicit_language_preference || prevProfile?.preferred_language || null
+  const prevLang = prevExplicit || prevProfile?.detected_language || prevProfile?.lang || null
   const prevScript = prevProfile?.preferred_script || null
 
-  // 2. Native Unicode scripts (highest confidence)
+  // 2. Native Unicode scripts (highest confidence — overrides non-explicit previous language!)
   if (/[\u0d80-\u0dff]/u.test(raw)) {
     return {
       detected_language: 'si',
-      preferred_language: prevProfile?.preferred_language || null,
+      preferred_language: prevExplicit || 'si',
+      explicit_language_preference: prevExplicit,
       preferred_script: 'sinhala',
-      language_confidence: 0.98,
+      language_confidence: 0.99,
       communication_style: 'local_sinhala',
-      response_mode: prevProfile?.preferred_language === 'ta' ? 'ta' : prevProfile?.preferred_language === 'en' ? 'en' : 'si'
+      response_mode: prevExplicit === 'ta' ? 'ta' : prevExplicit === 'en' ? 'en' : 'si'
     }
   }
   if (/[\u0b80-\u0bff]/u.test(raw)) {
     return {
       detected_language: 'ta',
-      preferred_language: prevProfile?.preferred_language || null,
+      preferred_language: prevExplicit || 'ta',
+      explicit_language_preference: prevExplicit,
       preferred_script: 'tamil',
-      language_confidence: 0.98,
+      language_confidence: 0.99,
       communication_style: 'local_tamil',
-      response_mode: prevProfile?.preferred_language === 'si' ? 'si' : prevProfile?.preferred_language === 'en' ? 'en' : 'ta'
+      response_mode: prevExplicit === 'si' ? 'si' : prevExplicit === 'en' ? 'en' : 'ta'
     }
   }
 
-  // 3. Sri Lankan Singlish / Tamilish in Latin script
+  // 3. Sri Lankan Singlish & Tamilish detection (checked BEFORE English!)
   const hasSinglish = SINGLISH_RE.test(raw)
   const hasTamilish = TAMILISH_RE.test(raw)
 
+  // Handle disambiguation if a shared word like "akka" appears with stronger Tamil/Sinhala cues
   if (hasSinglish && !hasTamilish) {
     return {
       detected_language: 'si',
-      preferred_language: prevProfile?.preferred_language || null,
+      preferred_language: prevExplicit || 'si',
+      explicit_language_preference: prevExplicit,
       preferred_script: 'singlish',
-      language_confidence: 0.92,
+      language_confidence: 0.94,
       communication_style: 'singlish',
-      response_mode: prevProfile?.preferred_language === 'en'
+      response_mode: prevExplicit === 'en'
         ? 'en'
-        : prevProfile?.preferred_language === 'ta'
+        : prevExplicit === 'ta'
           ? 'ta'
           : (prevScript === 'sinhala' ? 'si' : 'singlish')
     }
@@ -96,19 +101,51 @@ export function detectLanguageProfile(text, prevProfile = {}, explicitChoice = n
   if (hasTamilish && !hasSinglish) {
     return {
       detected_language: 'ta',
-      preferred_language: prevProfile?.preferred_language || null,
+      preferred_language: prevExplicit || 'ta',
+      explicit_language_preference: prevExplicit,
       preferred_script: 'tamilish',
-      language_confidence: 0.92,
+      language_confidence: 0.94,
       communication_style: 'tamilish',
-      response_mode: prevProfile?.preferred_language === 'en'
+      response_mode: prevExplicit === 'en'
         ? 'en'
-        : prevProfile?.preferred_language === 'si'
+        : prevExplicit === 'si'
           ? 'si'
           : (prevScript === 'tamil' ? 'ta' : 'tamilish')
     }
   }
+  if (hasSinglish && hasTamilish) {
+    // Score matches to break ties (e.g., "how much akka" vs "evlo akka")
+    const siScore = (raw.match(new RegExp(SINGLISH_RE.source, 'gi')) || []).length
+    const taScore = (raw.match(new RegExp(TAMILISH_RE.source, 'gi')) || []).length
+    const winner = taScore > siScore ? 'ta' : 'si'
+    return {
+      detected_language: winner,
+      preferred_language: prevExplicit || winner,
+      explicit_language_preference: prevExplicit,
+      preferred_script: winner === 'ta' ? 'tamilish' : 'singlish',
+      language_confidence: 0.85,
+      communication_style: winner === 'ta' ? 'tamilish' : 'singlish',
+      response_mode: winner === 'ta' ? 'tamilish' : 'singlish'
+    }
+  }
 
-  // 4. Short / numeric / emoji-only / product-name-only messages: preserve existing profile!
+  // 4. Neutral greeting ("Hi", "Hello", "OK", "Yes") -> DO NOT lock English! Preserve prior language if known.
+  if (NEUTRAL_GREETING_RE.test(raw)) {
+    const lang = prevLang || 'en'
+    const script = prevScript || (lang === 'si' ? 'sinhala' : lang === 'ta' ? 'tamil' : 'latin')
+    const mode = script === 'singlish' ? 'singlish' : script === 'tamilish' ? 'tamilish' : lang
+    return {
+      detected_language: lang,
+      preferred_language: prevExplicit || null,
+      explicit_language_preference: prevExplicit,
+      preferred_script: script,
+      language_confidence: prevLang ? 0.8 : 0.4,
+      communication_style: prevProfile?.communication_style || 'standard',
+      response_mode: mode
+    }
+  }
+
+  // 5. Product-name-only / numeric / short messages -> preserve previous language profile!
   const remainder = stripProductTokens(raw).replace(/[^a-z]/gi, '')
   if (!remainder || remainder.length < 2) {
     const lang = prevLang || 'en'
@@ -116,54 +153,55 @@ export function detectLanguageProfile(text, prevProfile = {}, explicitChoice = n
     const mode = script === 'singlish' ? 'singlish' : script === 'tamilish' ? 'tamilish' : lang
     return {
       detected_language: lang,
-      preferred_language: prevProfile?.preferred_language || null,
+      preferred_language: prevExplicit || null,
+      explicit_language_preference: prevExplicit,
       preferred_script: script,
-      language_confidence: prevLang ? 0.85 : 0.4,
+      language_confidence: prevLang ? 0.85 : 0.45,
       communication_style: prevProfile?.communication_style || 'standard',
       response_mode: mode
     }
   }
 
-  // 5. Clear English sentence
-  const isEnglish = /[a-z]{2,}/i.test(remainder)
-  if (isEnglish) {
-    // If customer explicitly chose Sinhala/Tamil earlier, honor their explicit preference
-    if (prevProfile?.preferred_language && prevProfile.preferred_language !== 'en') {
-      const pLang = prevProfile.preferred_language
+  // 6. Clear English or Broken English sentence
+  const englishCue = /\b(how|hw|mch|much|hm|price|prise|cost|delivery|delivry|chg|free|order|want|wnt|buy|use|apply|dis|where|shop|location|original|good|safe|days|details|info|send|pls|please|confirm|cancel|edit|pcs|pack|cream|bridal|pinky|what|which|when|can|is|it|my|the|for|skin|oily|dry|sensitive|discount|discnt|track|parcel|human|agent|help|other|all|new|latest|popular|best|compare|ingredients|review|photo|pic|video|stock|available)\b/i.test(raw)
+
+  if (englishCue) {
+    if (prevExplicit && prevExplicit !== 'en') {
       return {
         detected_language: 'en',
-        preferred_language: pLang,
-        preferred_script: prevScript || (pLang === 'si' ? 'sinhala' : 'tamil'),
+        preferred_language: prevExplicit,
+        explicit_language_preference: prevExplicit,
+        preferred_script: prevScript || (prevExplicit === 'si' ? 'sinhala' : 'tamil'),
         language_confidence: 0.85,
-        communication_style: prevProfile.communication_style || 'standard',
-        response_mode: pLang
+        communication_style: prevProfile?.communication_style || 'standard',
+        response_mode: prevExplicit
       }
     }
-    // Check if English has clear English words (not just a name/address or unknown gibberish)
-    const englishWords = /\b(hi|hello|hey|how|much|price|prise|cost|delivery|delivry|free|order|want|buy|use|apply|where|shop|location|original|good|safe|days|details|info|send|pls|please|thanks|thank|yes|no|ok|okay|confirm|cancel|edit|pcs|pack|cream|bridal|pinky|what|when|can|is|it|my|the|for|skin|oily|dry|sensitive|discount|discnt|track|parcel|human|agent|help)\b/i.test(raw)
     return {
       detected_language: 'en',
-      preferred_language: prevProfile?.preferred_language || null,
+      preferred_language: prevExplicit || null,
+      explicit_language_preference: prevExplicit,
       preferred_script: 'latin',
-      language_confidence: englishWords ? 0.9 : 0.45,
+      language_confidence: 0.9,
       communication_style: 'standard',
       response_mode: 'en'
     }
   }
 
-  // 6. Uncertain fallback
+  // 7. Unknown Latin text (might be unseen Singlish/Tamilish/address) -> low confidence so Gemini semantic NLU can classify it!
   const fallbackLang = prevLang || 'en'
+  const fallbackScript = prevScript || 'latin'
   return {
     detected_language: fallbackLang,
-    preferred_language: prevProfile?.preferred_language || null,
-    preferred_script: prevScript || 'latin',
+    preferred_language: prevExplicit || null,
+    explicit_language_preference: prevExplicit,
+    preferred_script: fallbackScript,
     language_confidence: 0.35,
-    communication_style: 'standard',
-    response_mode: fallbackLang
+    communication_style: prevProfile?.communication_style || 'standard',
+    response_mode: fallbackScript === 'singlish' ? 'singlish' : fallbackScript === 'tamilish' ? 'tamilish' : fallbackLang
   }
 }
 
-// Helper to pick response text matching customer's Sri Lankan style (en / si / singlish / ta / tamilish)
 export function pickStyle(mode, { en, si, singlish, ta, tamilish }) {
   if (mode === 'singlish') return singlish || si || en
   if (mode === 'si') return cleanSinhala(si || en)
