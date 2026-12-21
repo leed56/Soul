@@ -581,6 +581,104 @@ export default async function handler(req, res) {
         return res.status(200).json({ ok: true, sent, skippedOptOut, skippedWindow, failed, errors })
       }
 
+      if (action === 'list_templates') {
+        const wabaId = env.WA_WABA_ID || '1218000497562210'
+        if (!env.WA_TOKEN) return res.status(500).json({ error: 'WA_TOKEN not configured' })
+        const r = await fetch(`https://graph.facebook.com/v22.0/${wabaId}/message_templates?fields=id,name,language,status,category&limit=100`, {
+          headers: { Authorization: `Bearer ${env.WA_TOKEN}` },
+          signal: AbortSignal.timeout(10000)
+        })
+        const data = await r.json().catch(() => ({}))
+        if (!r.ok) return res.status(502).json({ error: data?.error?.message || `HTTP ${r.status}` })
+        return res.status(200).json({ ok: true, templates: data.data || [] })
+      }
+
+      if (action === 'submit_default_templates') {
+        const wabaId = env.WA_WABA_ID || '1218000497562210'
+        const appId = env.WA_APP_ID || '904751525268288'
+        if (!env.WA_TOKEN) return res.status(500).json({ error: 'WA_TOKEN not configured' })
+
+        const exResp = await fetch(`https://graph.facebook.com/v22.0/${wabaId}/message_templates?fields=name,language,status&limit=100`, {
+          headers: { Authorization: `Bearer ${env.WA_TOKEN}` },
+          signal: AbortSignal.timeout(10000)
+        })
+        const exData = await exResp.json().catch(() => ({}))
+        if (!exResp.ok) return res.status(502).json({ error: exData?.error?.message || `Meta list HTTP ${exResp.status}` })
+        const existing = new Set((exData.data || []).map(t => `${t.name}:${t.language}`))
+
+        // Upload header image handles from live storefront URLs via Meta Resumable Upload API
+        const uploadHandle = async imageUrl => {
+          const imgResp = await fetch(imageUrl, { signal: AbortSignal.timeout(10000) })
+          if (!imgResp.ok) throw new Error(`Fetch ${imageUrl} HTTP ${imgResp.status}`)
+          const bytes = Buffer.from(await imgResp.arrayBuffer())
+          const initResp = await fetch(`https://graph.facebook.com/v22.0/${appId}/uploads?file_length=${bytes.length}&file_type=image/jpeg`, {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${env.WA_TOKEN}` },
+            signal: AbortSignal.timeout(10000)
+          })
+          const init = await initResp.json().catch(() => ({}))
+          if (!init.id) throw new Error(`Upload init failed: ${init?.error?.message || initResp.status}`)
+          const upResp = await fetch(`https://graph.facebook.com/v22.0/${init.id}`, {
+            method: 'POST',
+            headers: { Authorization: `OAuth ${env.WA_TOKEN}`, file_offset: '0', 'Content-Type': 'application/octet-stream' },
+            body: bytes,
+            signal: AbortSignal.timeout(15000)
+          })
+          const up = await upResp.json().catch(() => ({}))
+          if (!up.h) throw new Error(`Upload binary failed: ${up?.error?.message || upResp.status}`)
+          return up.h
+        }
+
+        const [hBridal, hPinky, hBrand] = await Promise.all([
+          uploadHandle('https://www.amsoulmate.com/images/bridal_combo_promo.jpg'),
+          uploadHandle('https://www.amsoulmate.com/images/pinky_whitening_cream.jpg'),
+          uploadHandle('https://www.amsoulmate.com/images/brand_welcome.jpg')
+        ])
+        const imgHdr = h => ({ type: 'HEADER', format: 'IMAGE', example: { header_handle: [h] } })
+
+        const defs = [
+          // 1. Order Confirmed (UTILITY)
+          { name: 'asm_order_confirmed_v1', language: 'en', category: 'UTILITY', components: [{ type: 'BODY', text: 'Hi {{1}}, thank you for ordering from AM Soul Mate. Your order {{2}} for {{3}} (Total: {{4}}, Cash on Delivery) is confirmed. We will notify you as soon as your parcel is dispatched.', example: { body_text: [['Nimali', 'ASM-482910', '1x Bridal Combo', 'Rs. 9,799']] } }, { type: 'FOOTER', text: 'AM Soul Mate (Pvt) Ltd • Sri Lanka' }] },
+          { name: 'asm_order_confirmed_v1', language: 'si', category: 'UTILITY', components: [{ type: 'BODY', text: 'ආයුබෝවන් {{1}}, AM Soul Mate වෙතින් ඇණවුම් කිරීම ගැන ස්තුතියි. ඔබේ {{2}} ඇණවුම ({{3}} — මුළු මුදල {{4}}, Cash on Delivery) තහවුරු වී ඇත. පාර්සලය යැවූ විගස ඔබට දැනුම් දෙනු ඇත.', example: { body_text: [['නිමාලි', 'ASM-482910', '1x Bridal Combo', 'Rs. 9,799']] } }, { type: 'FOOTER', text: 'AM Soul Mate (Pvt) Ltd • Sri Lanka' }] },
+          { name: 'asm_order_confirmed_v1', language: 'ta', category: 'UTILITY', components: [{ type: 'BODY', text: 'வணக்கம் {{1}}, AM Soul Mate இல் ஆர்டர் செய்தமைக்கு நன்றி. உங்கள் ஆர்டர் {{2}} ({{3}} — மொத்த தொகை {{4}}, Cash on Delivery) உறுதி செய்யப்பட்டது. பார்சல் அனுப்பப்பட்டதும் உங்களுக்குத் தெரிவிப்போம்.', example: { body_text: [['கவிதா', 'ASM-482910', '1x Pinky Face Cream', 'Rs. 4,800']] } }, { type: 'FOOTER', text: 'AM Soul Mate (Pvt) Ltd • Sri Lanka' }] },
+          // 2. Order Dispatched (UTILITY)
+          { name: 'asm_order_dispatched_v1', language: 'en', category: 'UTILITY', components: [{ type: 'BODY', text: 'Hi {{1}}, good news! Your AM Soul Mate order {{2}} has been dispatched. Delivery note: {{3}}. Please keep {{4}} ready for Cash on Delivery within 1–3 working days.', example: { body_text: [['Nimali', 'ASM-482910', 'Islandwide Courier', 'Rs. 9,799']] } }, { type: 'FOOTER', text: 'AM Soul Mate (Pvt) Ltd • Sri Lanka' }] },
+          { name: 'asm_order_dispatched_v1', language: 'si', category: 'UTILITY', components: [{ type: 'BODY', text: 'ආයුබෝවන් {{1}}, ඔබේ AM Soul Mate ඇණවුම ({{2}}) කුරියර් වෙත භාර දී ඇත. විස්තර: {{3}}. වැඩ කරන දින 1–3 ක් ඇතුළත ලැබෙන විට {{4}} සූදානම්ව තබාගන්න.', example: { body_text: [['නිමාලි', 'ASM-482910', 'Islandwide Courier', 'Rs. 9,799']] } }, { type: 'FOOTER', text: 'AM Soul Mate (Pvt) Ltd • Sri Lanka' }] },
+          { name: 'asm_order_dispatched_v1', language: 'ta', category: 'UTILITY', components: [{ type: 'BODY', text: 'வணக்கம் {{1}}, உங்கள் AM Soul Mate ஆர்டர் {{2}} கூரியர் மூலம் அனுப்பப்பட்டுள்ளது. விவரம்: {{3}}. 1–3 வேலை நாட்களில் கிடைக்கும்போது {{4}} தயாராக வைத்திருக்கவும்.', example: { body_text: [['கவிதா', 'ASM-482910', 'Islandwide Courier', 'Rs. 4,800']] } }, { type: 'FOOTER', text: 'AM Soul Mate (Pvt) Ltd • Sri Lanka' }] },
+          // 3. Gentle 48h Follow-up (MARKETING + Dynamic Image)
+          { name: 'asm_gentle_followup_v1', language: 'en', category: 'MARKETING', components: [imgHdr(hBrand), { type: 'BODY', text: 'Hi {{1}} 🌸 Just checking in from AM Soul Mate! Would you like any more details about our {{2}} ({{3}} with FREE islandwide delivery & Cash on Delivery)? We are happy to help whenever you are ready.', example: { body_text: [['Nimali', 'Pinky Whitening Face Cream (40g)', 'Rs. 4,800']] } }, { type: 'FOOTER', text: 'Tap Stop Promotions anytime to opt out.' }, { type: 'BUTTONS', buttons: [{ type: 'QUICK_REPLY', text: 'Order Now' }, { type: 'QUICK_REPLY', text: 'Send Details' }, { type: 'QUICK_REPLY', text: 'Stop Promotions' }] }] },
+          { name: 'asm_gentle_followup_v1', language: 'si', category: 'MARKETING', components: [imgHdr(hBrand), { type: 'BODY', text: 'ආයුබෝවන් {{1}} 🌸 AM Soul Mate වෙතින් කෙටි මතක් කිරීමක්! ඔබ විමසූ {{2}} ({{3}} • දිවයින පුරා නොමිලේ ඩිලිවරි සහ COD) ගැන තව විස්තර අවශ්‍යද? ඕනෑම වෙලාවක අපි උදව් කරන්න සූදානම්.', example: { body_text: [['නිමාලි', 'Pinky Whitening Face Cream (40g)', 'Rs. 4,800']] } }, { type: 'FOOTER', text: 'නැවැත්වීමට Stop Promotions ඔබන්න.' }, { type: 'BUTTONS', buttons: [{ type: 'QUICK_REPLY', text: 'ඇණවුම් කරන්න' }, { type: 'QUICK_REPLY', text: 'විස්තර එවන්න' }, { type: 'QUICK_REPLY', text: 'Stop Promotions' }] }] },
+          { name: 'asm_gentle_followup_v1', language: 'ta', category: 'MARKETING', components: [imgHdr(hBrand), { type: 'BODY', text: 'வணக்கம் {{1}} 🌸 AM Soul Mate இலிருந்து அன்பான நினைவூட்டல்! நீங்கள் கேட்ட {{2}} ({{3}} • இலங்கை முழுவதும் இலவச டெலிவரி & COD) பற்றி மேலும் விவரங்கள் தேவையா? எப்போது வேண்டுமானாலும் உதவத் தயார்.', example: { body_text: [['கவிதா', 'Pinky Whitening Face Cream (40g)', 'Rs. 4,800']] } }, { type: 'FOOTER', text: 'நிறுத்த Stop Promotions அழுத்தவும்.' }, { type: 'BUTTONS', buttons: [{ type: 'QUICK_REPLY', text: 'ஆர்டர் செய்க' }, { type: 'QUICK_REPLY', text: 'விவரம் அனுப்புக' }, { type: 'QUICK_REPLY', text: 'Stop Promotions' }] }] },
+          // 4. Bridal Combo Offer (MARKETING + Bridal Poster)
+          { name: 'asm_bridal_offer_v1', language: 'en', category: 'MARKETING', components: [imgHdr(hBridal), { type: 'BODY', text: 'Hi {{1}} 🌸 Discover our complete 5-piece Sri Lankan Herbal Bridal Combo — Rs. 9,799 with a FREE Lip Balm and FREE islandwide Cash on Delivery! Tap below if you would like details or to reserve yours.', example: { body_text: [['Nimali']] } }, { type: 'FOOTER', text: 'AM Soul Mate • amsoulmate.com' }, { type: 'BUTTONS', buttons: [{ type: 'QUICK_REPLY', text: 'Order Bridal Combo' }, { type: 'QUICK_REPLY', text: 'Product Details' }, { type: 'QUICK_REPLY', text: 'Stop Promotions' }] }] },
+          { name: 'asm_bridal_offer_v1', language: 'si', category: 'MARKETING', components: [imgHdr(hBridal), { type: 'BODY', text: 'ආයුබෝවන් {{1}} 🌸 අපේ සම්පූර්ණ ශ්‍රී ලාංකික හර්බල් Bridal Combo පැක් එක (Full-Size නිෂ්පාදන 5ක්) රු. 9,799යි — නොමිලේ Lip Balm එකක් සහ දිවයින පුරා නොමිලේ COD ඩිලිවරි සමඟ! විස්තර හෝ ඇණවුම් සඳහා පහත බොත්තම ඔබන්න.', example: { body_text: [['නිමාලි']] } }, { type: 'FOOTER', text: 'AM Soul Mate • amsoulmate.com' }, { type: 'BUTTONS', buttons: [{ type: 'QUICK_REPLY', text: 'ඇණවුම් කරන්න' }, { type: 'QUICK_REPLY', text: 'නිෂ්පාදන විස්තර' }, { type: 'QUICK_REPLY', text: 'Stop Promotions' }] }] },
+          { name: 'asm_bridal_offer_v1', language: 'ta', category: 'MARKETING', components: [imgHdr(hBridal), { type: 'BODY', text: 'வணக்கம் {{1}} 🌸 எமது 5 முழு அளவு இயற்கை மூலிகை Bridal Combo தொகுப்பு Rs. 9,799 மட்டுமே — இலவச Lip Balm மற்றும் இலங்கை முழுவதும் இலவச COD டெலிவரியுடன்! விவரம் அல்லது ஆர்டருக்கு கீழே உள்ள பட்டனை அழுத்தவும்.', example: { body_text: [['கவிதா']] } }, { type: 'FOOTER', text: 'AM Soul Mate • amsoulmate.com' }, { type: 'BUTTONS', buttons: [{ type: 'QUICK_REPLY', text: 'ஆர்டர் செய்க' }, { type: 'QUICK_REPLY', text: 'தயாரிப்பு விவரம்' }, { type: 'QUICK_REPLY', text: 'Stop Promotions' }] }] },
+          // 5. Pinky Cream Offer (MARKETING + Pinky Photo)
+          { name: 'asm_pinky_cream_offer_v1', language: 'en', category: 'MARKETING', components: [imgHdr(hPinky), { type: 'BODY', text: 'Hi {{1}} 🌸 Meet our Master Whitening Pinky Face Cream (40g jar) — crafted with Sri Lankan herbal extracts & Kashmiri Saffron for a soft natural glow. Rs. 4,800 with FREE islandwide Cash on Delivery!', example: { body_text: [['Nimali']] } }, { type: 'FOOTER', text: 'AM Soul Mate • amsoulmate.com' }, { type: 'BUTTONS', buttons: [{ type: 'QUICK_REPLY', text: 'Order Pinky Cream' }, { type: 'QUICK_REPLY', text: 'How to Use' }, { type: 'QUICK_REPLY', text: 'Stop Promotions' }] }] },
+          { name: 'asm_pinky_cream_offer_v1', language: 'si', category: 'MARKETING', components: [imgHdr(hPinky), { type: 'BODY', text: 'ආයුබෝවන් {{1}} 🌸 කුංකුම සහ නෙළුම් සාරය අඩංගු අපේ Master Whitening Pinky Face Cream (40g) එක රු. 4,800යි — දිවයින පුරා නොමිලේ ඩිලිවරි සහ Cash on Delivery සමඟ! විස්තර හෝ ඇණවුම් සඳහා පහත බොත්තම ඔබන්න.', example: { body_text: [['නිමාලි']] } }, { type: 'FOOTER', text: 'AM Soul Mate • amsoulmate.com' }, { type: 'BUTTONS', buttons: [{ type: 'QUICK_REPLY', text: 'ඇණවුම් කරන්න' }, { type: 'QUICK_REPLY', text: 'භාවිත කරන විදිහ' }, { type: 'QUICK_REPLY', text: 'Stop Promotions' }] }] },
+          { name: 'asm_pinky_cream_offer_v1', language: 'ta', category: 'MARKETING', components: [imgHdr(hPinky), { type: 'BODY', text: 'வணக்கம் {{1}} 🌸 குங்குமப்பூ மற்றும் தாமரை சாறு நிறைந்த எமது Master Whitening Pinky Face Cream (40g) Rs. 4,800 மட்டுமே — இலங்கை முழுவதும் இலவச டெலிவரி மற்றும் Cash on Delivery உடன்! கீழே உள்ள பட்டனை அழுத்தவும்.', example: { body_text: [['கவிதா']] } }, { type: 'FOOTER', text: 'AM Soul Mate • amsoulmate.com' }, { type: 'BUTTONS', buttons: [{ type: 'QUICK_REPLY', text: 'ஆர்டர் செய்க' }, { type: 'QUICK_REPLY', text: 'பயன்படுத்தும் முறை' }, { type: 'QUICK_REPLY', text: 'Stop Promotions' }] }] },
+          // 6. Delivery Feedback (MARKETING)
+          { name: 'asm_delivery_feedback_v1', language: 'en', category: 'MARKETING', components: [{ type: 'BODY', text: 'Hi {{1}} 💕 Thank you for choosing AM Soul Mate! We hope you are enjoying your {{2}}. How has your experience been so far? We would love to hear from you.', example: { body_text: [['Nimali', 'Pinky Whitening Face Cream (40g)']] } }, { type: 'FOOTER', text: 'AM Soul Mate (Pvt) Ltd • Sri Lanka' }, { type: 'BUTTONS', buttons: [{ type: 'QUICK_REPLY', text: 'Loved It' }, { type: 'QUICK_REPLY', text: 'Need Support' }, { type: 'QUICK_REPLY', text: 'Stop Promotions' }] }] },
+          { name: 'asm_delivery_feedback_v1', language: 'si', category: 'MARKETING', components: [{ type: 'BODY', text: 'ආයුබෝවන් {{1}} 💕 AM Soul Mate තෝරාගත්තාට බොහොම ස්තුතියි! ඔබේ {{2}} ගැන ඔබේ අදහස කොහොමද? ඔබේ ප්‍රතිචාරය අපට ගොඩක් වටිනවා.', example: { body_text: [['නිමාලි', 'Bridal Combo']] } }, { type: 'FOOTER', text: 'AM Soul Mate (Pvt) Ltd • Sri Lanka' }, { type: 'BUTTONS', buttons: [{ type: 'QUICK_REPLY', text: 'හරිම හොඳයි' }, { type: 'QUICK_REPLY', text: 'උදව් අවශ්‍යයි' }, { type: 'QUICK_REPLY', text: 'Stop Promotions' }] }] },
+          { name: 'asm_delivery_feedback_v1', language: 'ta', category: 'MARKETING', components: [{ type: 'BODY', text: 'வணக்கம் {{1}} 💕 AM Soul Mate-ஐ தேர்ந்தெடுத்தமைக்கு மிக்க நன்றி! உங்கள் {{2}} பற்றிய உங்கள் அனுபவம் எப்படி உள்ளது? உங்கள் கருத்தை அறிய விரும்புகிறோம்.', example: { body_text: [['கவிதா', 'Pinky Face Cream']] } }, { type: 'FOOTER', text: 'AM Soul Mate (Pvt) Ltd • Sri Lanka' }, { type: 'BUTTONS', buttons: [{ type: 'QUICK_REPLY', text: 'மிகவும் நன்று' }, { type: 'QUICK_REPLY', text: 'உதவி தேவை' }, { type: 'QUICK_REPLY', text: 'Stop Promotions' }] }] }
+        ]
+
+        const results = []
+        for (const tpl of defs) {
+          const key = `${tpl.name}:${tpl.language}`
+          if (existing.has(key)) { results.push({ key, status: 'ALREADY_EXISTS' }); continue }
+          const r = await fetch(`https://graph.facebook.com/v22.0/${wabaId}/message_templates`, {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${env.WA_TOKEN}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify(tpl),
+            signal: AbortSignal.timeout(10000)
+          })
+          const d = await r.json().catch(() => ({}))
+          results.push({ key, http: r.status, id: d.id || null, status: d.status || d?.error?.error_user_msg || d?.error?.message || 'ERROR' })
+        }
+        return res.status(200).json({ ok: true, results })
+      }
+
       return res.status(400).json({ error: 'Unknown action' })
     }
 

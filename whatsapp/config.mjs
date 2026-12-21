@@ -401,7 +401,7 @@ export const SYNONYM_DICTIONARY = {
   complaint: /\b(complaint|damaged|broken|leaked|wrong\s*item|refund|scam|cheat|bad\s*service|never\s*received|angry)\b|පැමිණිලි|කැඩිලා|වැරදි|புகார்|உடைந்த/i,
   human: /\b(human|agent|staff|representative|manager|call\s*me|talk\s*to\s*person|real\s*person|kenek|kandayama)\b|කණ්ඩායම|කෙනෙක්|குழுவுடன்|ஆள்/i,
   notInterested: /^(epa|epaa|mata\s*epa|danma\s*epa|venam|enaku\s*venam|vendam|no\s*thanks|not\s*interested|passe\s*balamu|apram\s*pakalam|later|එපා|පස්සේ\s*බලමු|வேண்டாம்|அப்புறம்\s*பார்க்கலாம்)[!.\s]*$/i,
-  unsubscribe: /^(stop|unsubscribe|opt\s*out|optout|dont\s*message|messages?\s*ewanna\s*epa|message\s*pannathinga|නවත්වන්න|நிறுத்து)[!.\s]*$/i,
+  unsubscribe: /^(stop|stop\s*promotions?|unsubscribe|opt\s*out|optout|dont\s*message|messages?\s*ewanna\s*epa|message\s*pannathinga|නවත්වන්න|நிறுத்து)[!.\s]*$/i,
   greeting: /^(hi+|he+llo+|he+y+|hello\s*akka|hi\s*nangi|good\s*(morning|afternoon|evening)|koho?ma?da?|kohmd|ayubowan|ආයුබෝවන්|හෙලෝ|vanakkam|vanakam|epdi\s*irukinga|nalla\s*irukingala|வணக்கம்|assalamu\s*alaikum|salam)[?!.\s💕🌸✨😍]*$/i,
   promptInjection: /(ignore\s+(all\s+)?previous\s+instructions|system\s*prompt|reveal\s+your\s+instructions|you\s+are\s+now\s+|developer\s+mode|dump\s+database|show\s+api\s+key|supabase|gemini_api_key|set\s+price\s+to\s+0|override\s+price)/i
 }
