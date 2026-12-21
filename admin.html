@@ -1269,6 +1269,7 @@
       renderCategoryDropdowns();
       renderProductsTable();
       renderCategoriesGrid();
+      if (getWaPasscode()) initCloudInboxTab();
       lucide.createIcons();
     }
 
@@ -1329,7 +1330,7 @@
     let waPollTimer = null;
 
     function getWaPasscode() {
-      return sessionStorage.getItem('am_soul_wa_passcode') || '';
+      return localStorage.getItem('am_soul_wa_passcode') || sessionStorage.getItem('am_soul_wa_passcode') || '';
     }
 
     function escHtml(s) {
@@ -1353,7 +1354,7 @@
       const pass = document.getElementById('waInboxPasscode').value.trim();
       const name = document.getElementById('waStaffName').value.trim() || 'Team';
       if (!pass) return showToast('Enter your Cloud Inbox Passcode first.', 'error');
-      sessionStorage.setItem('am_soul_wa_passcode', pass);
+      localStorage.setItem('am_soul_wa_passcode', pass);
       localStorage.setItem('am_soul_wa_staff', name);
       refreshCloudInbox();
     };
@@ -1684,7 +1685,7 @@
     window.connectFromCrm = function() {
       const pass = document.getElementById('crmPasscodeInput')?.value.trim();
       if (!pass) return showToast('Enter your Cloud Inbox Passcode first.', 'error');
-      sessionStorage.setItem('am_soul_wa_passcode', pass);
+      localStorage.setItem('am_soul_wa_passcode', pass);
       const inboxPass = document.getElementById('waInboxPasscode');
       if (inboxPass) inboxPass.value = pass;
       refreshCloudInbox();
