@@ -33,16 +33,33 @@ test('1-5: Bridal & Pinky ad routing, missing referral, returning customer & mul
   assert.match(r2.text, /4,800/)
   assert.ok(!/Lip Balm/i.test(r2.text))
 
-  // 3. Plain "hi" with NO ad referral -> clean welcome picker (never forces Bridal Combo or wrong photo!)
+  // 3. Plain "hi" with NO ad referral -> Brand Welcome Banner (once!) + clean picker (never forces Bridal Combo!)
   const rHi = await processSalesTurn({ message: mkMsg('hi') })
-  assert.equal(rHi.media, null)
+  assert.equal(rHi.media?.category, 'BRAND_WELCOME_IMAGE')
+  assert.match(rHi.media?.url || '', /brand_welcome\.jpg/)
   assert.ok(!/9,799/.test(rHi.text))
   assert.equal(rHi.buttons.map(b => b.id).join(','), 'pick_bridal,pick_pinky,pick_catalog')
 
-  // Tapping Pinky Face Cream button -> shows Pinky offer
+  // Second "hi" does NOT spam the Brand Welcome Banner again
+  const rHi2 = await processSalesTurn({ chat: rHi.chatPatch, message: mkMsg('hi') })
+  assert.equal(rHi2.media, null)
+
+  // Tapping Bridal Combo button -> attaches real 5-product Bridal Combo photo + Rs. 9,799 offer
+  const rPickBridal = await processSalesTurn({ message: mkBtn('pick_bridal', 'Bridal Combo') })
+  assert.equal(rPickBridal.chatPatch.active_product_id, 'BRIDAL_COMBO')
+  assert.equal(rPickBridal.media?.category, 'BRIDAL_ACTUAL_PRODUCT_PHOTO')
+  assert.match(rPickBridal.media?.url || '', /bridal_combo\.jpg/)
+
+  // Tapping Pinky Face Cream button -> shows Pinky offer + Pinky photo
   const rPick = await processSalesTurn({ message: mkBtn('pick_pinky', 'Pinky Face Cream') })
   assert.equal(rPick.chatPatch.active_product_id, 'PINKY_CREAM')
+  assert.equal(rPick.media?.category, 'PINKY_ACTUAL_PRODUCT_PHOTO')
   assert.match(rPick.text, /4,800/)
+
+  // Mentioning another catalog product ("kumkumadi serum") -> sends exact product photo + Rs. 1,500 details
+  const rSerum = await processSalesTurn({ message: mkMsg('Tell me about kumkumadi serum') })
+  assert.equal(rSerum.media?.category, 'CATALOG_KUMKUMADI')
+  assert.match(rSerum.text, /1,500/)
 
   // 3b. Missing referral -> identifies product from prefilled message
   const r3 = await processSalesTurn({ message: mkMsg('Pinky cream kiyada?') })

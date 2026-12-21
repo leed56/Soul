@@ -176,17 +176,30 @@ export const DEFAULT_KNOWLEDGE = {
 
 export const DEFAULT_MEDIA = [
   {
+    id: 'media_brand_welcome',
+    product_id: 'BRAND',
+    category: 'BRAND_WELCOME_IMAGE',
+    title: 'AM Soul Mate Brand Welcome Banner',
+    url: 'https://www.amsoulmate.com/images/brand_welcome.jpg',
+    caption_en: 'Welcome to AM Soul Mate — 100% Sri Lankan Herbal Beauty Care 🌸',
+    caption_si: 'AM Soul Mate වෙත සාදරයෙන් පිළිගනිමු — 100% දේශීය හර්බල් බියුටි 🌸',
+    caption_ta: 'AM Soul Mate-க்கு வரவேற்கிறோம் — 100% இலங்கை இயற்கை மூலிகை பராமரிப்பு 🌸',
+    is_actual_photo: true,
+    redacted_verified: true,
+    active: true
+  },
+  {
     id: 'media_bridal_actual',
     product_id: 'BRIDAL_COMBO',
     category: 'BRIDAL_ACTUAL_PRODUCT_PHOTO',
-    title: 'Bridal Combo Product Photo (Upload real pack photo in Admin)',
-    url: '',
-    caption_en: 'AM Soul Mate Bridal Combo — 100% Sri Lankan Herbal Skincare 🌸',
-    caption_si: 'AM Soul Mate බ්‍රයිඩල් කොම්බෝ පැක් එක 🌸',
-    caption_ta: 'AM Soul Mate Bridal Combo தொகுப்பு 🌸',
+    title: 'Bridal Combo 5-Product Pack Photo',
+    url: 'https://www.amsoulmate.com/images/bridal_combo.jpg',
+    caption_en: 'AM Soul Mate Bridal Combo — 5 Full-Size Herbal Products + FREE Lip Balm 🌸',
+    caption_si: 'AM Soul Mate බ්‍රයිඩල් කොම්බෝ පැක් එක — Full-Size නිෂ්පාදන 5 + නොමිලේ Lip Balm 🌸',
+    caption_ta: 'AM Soul Mate Bridal Combo தொகுப்பு — 5 முழு அளவு தயாரிப்புகள் + இலவச Lip Balm 🌸',
     is_actual_photo: true,
     redacted_verified: true,
-    active: false
+    active: true
   },
   {
     id: 'media_bridal_promo',
@@ -239,6 +252,100 @@ export const DEFAULT_MEDIA = [
     is_actual_photo: false,
     redacted_verified: true,
     active: true
+  }
+]
+
+// Verified storefront catalog items for automatic product photo + details lookup when customer mentions other products
+export const CATALOG_QUICK_ITEMS = [
+  {
+    id: 'kumkumadi-serum',
+    category: 'CATALOG_KUMKUMADI',
+    pattern: /\b(kumkumadi|miracle\s*serum|face\s*serum|saffron\s*serum)\b|කුංකුමාදි/i,
+    name: 'Pure Kumkumadi Miracle Face Serum',
+    size: '30 ml',
+    price: 1500,
+    summary: 'Kashmiri saffron, red sandalwood & botanical herbal glow serum to brighten skin tone and fade dark spots.',
+    url: 'https://www.amsoulmate.com/images/kumkumadi_serum.jpg'
+  },
+  {
+    id: 'rice-water-toner',
+    category: 'CATALOG_RICE_WATER',
+    pattern: /\b(rice\s*water|glass\s*skin\s*essence|rice\s*toner)\b/i,
+    name: 'Korean Glass Skin Rice Water Essence',
+    size: '150 ml',
+    price: 800,
+    summary: 'Fermented rice water essence with niacinamide & hyaluronic acid to refine pores and hydrate skin.',
+    url: 'https://www.amsoulmate.com/images/rice_water_toner.jpg'
+  },
+  {
+    id: 'rose-face-toner',
+    category: 'CATALOG_ROSE_TONER',
+    pattern: /\b(rose\s*(face\s*)?toner|rose\s*mist|rose\s*water)\b/i,
+    name: 'Pure Rose Face Toner Mist',
+    size: '200 ml',
+    price: 950,
+    summary: 'Steam-distilled Damask rose hydrosol mist to cool, calm, balance pH, and prep skin for serums.',
+    url: 'https://www.amsoulmate.com/images/rose_face_toner.jpg'
+  },
+  {
+    id: 'hair-care-combo',
+    category: 'CATALOG_HAIR_COMBO',
+    pattern: /\b(hair\s*(growth|oil|shampoo|care|combo|elixir))\b|කොණ්ඩ|முடி/i,
+    name: 'Super Growth Hair Oil & Shampoo Combo',
+    size: '200ml Oil + 200ml Shampoo',
+    price: 2300,
+    summary: 'Herbal Amla, Hibiscus & Bhringraj oil + SLS-free shampoo duo to strengthen roots and reduce hair fall.',
+    url: 'https://www.amsoulmate.com/images/hair_care_combo.jpg'
+  },
+  {
+    id: 'papaya-glow-soap',
+    category: 'CATALOG_PAPAYA_SOAP',
+    pattern: /\b(papaya\s*soap|honey\s*soap|glow\s*soap)\b|පැපොල්\s*සබන්/i,
+    name: 'Papaya & Honey Natural Glow Handmade Soap',
+    size: '100 g',
+    price: 750,
+    summary: 'Handmade botanical papaya enzyme & raw honey bar for gentle brightening and tan removal.',
+    url: 'https://www.amsoulmate.com/images/papaya_glow_soap.jpg'
+  },
+  {
+    id: 'charcoal-detox-soap',
+    category: 'CATALOG_CHARCOAL_SOAP',
+    pattern: /\b(charcoal\s*(detox\s*)?soap|charcoal\s*bar)\b/i,
+    name: 'Activated Charcoal Detox Soap',
+    size: '100 g',
+    price: 700,
+    summary: 'Activated bamboo charcoal, tea tree & aloe vera bar to draw out oil, blackheads, and unclog pores.',
+    url: 'https://www.amsoulmate.com/images/charcoal_detox_soap.jpg'
+  },
+  {
+    id: 'neem-coffee-scrub',
+    category: 'CATALOG_COFFEE_SCRUB',
+    pattern: /\b(coffee\s*scrub|body\s*scrub|neem\s*scrub)\b/i,
+    name: 'Neem, Tulsi & Coffee Natural Body Scrub',
+    size: '250 g',
+    price: 1300,
+    summary: 'Exfoliating Arabica coffee, neem & tulsi body polish to smooth rough skin and reduce tan.',
+    url: 'https://www.amsoulmate.com/images/neem_coffee_scrub.jpg'
+  },
+  {
+    id: 'herbal-foot-care',
+    category: 'CATALOG_FOOT_CREAM',
+    pattern: /\b(foot\s*(care|cream|repair)|cracked\s*heel|heel\s*cream)\b/i,
+    name: 'Herbal Cracked Heel & Foot Repair Cream',
+    size: '100 g',
+    price: 2500,
+    summary: 'Intensive beeswax, peppermint & herbal balm to repair cracked heels and soften dry soles.',
+    url: 'https://www.amsoulmate.com/images/herbal_foot_cream.jpg'
+  },
+  {
+    id: 'beetroot-lip-balm',
+    category: 'CATALOG_LIP_BALM',
+    pattern: /\b(lip\s*balm|lip\s*tint|lip\s*cream)\b/i,
+    name: 'Handmade Herbal Lip Tint & Balm',
+    size: '15 g',
+    price: 1100,
+    summary: 'Handcrafted herbal lip balm with shea butter, almond oil & beeswax for soft, naturally tinted lips.',
+    url: 'https://www.amsoulmate.com/images/beetroot_lip_balm.jpg'
   }
 ]
 

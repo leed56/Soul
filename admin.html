@@ -622,6 +622,10 @@
           <div id="salesKnowledgeBox" class="p-4 grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
             <div class="text-gray-400">Connect Cloud Inbox passcode to edit knowledge &amp; media.</div>
           </div>
+          <div class="px-4 pb-4 border-t border-gray-100 pt-4 space-y-3 text-xs">
+            <div class="font-serif font-bold text-sm text-brand-dark">WhatsApp Media Library (Images &amp; Videos sent automatically)</div>
+            <div id="salesMediaGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+          </div>
         </div>
 
       </div>
@@ -1910,6 +1914,36 @@
           </form>
         `).join('');
       }
+
+      const mGrid = el('salesMediaGrid');
+      if (mGrid && Array.isArray(waMedia)) {
+        mGrid.innerHTML = waMedia.map(m => `
+          <form onsubmit="saveSalesMedia(event, '${escHtml(m.id)}')" class="p-3 rounded-xl border border-gray-200 bg-gray-50/70 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-bold text-[11px] text-brand-dark truncate">${escHtml(m.title || m.category)}</span>
+              <label class="text-[10px] font-bold flex items-center gap-1 shrink-0"><input type="checkbox" name="active" ${m.active !== false ? 'checked' : ''}> Active</label>
+            </div>
+            ${m.url && !/\.mp4(\?|$)/i.test(m.url) ? `<img src="${escHtml(m.url)}" alt="" class="w-full h-24 object-cover rounded-lg border border-gray-200 bg-white">` : ''}
+            <div class="text-[10px] text-gray-500 font-mono truncate">${escHtml(m.category)}</div>
+            <input type="url" name="url" value="${escHtml(m.url || '')}" placeholder="https://..." class="w-full px-2 py-1.5 rounded-lg border border-gray-200 bg-white text-[11px]">
+            <button type="submit" class="w-full bg-brand-emerald hover:bg-brand-forest text-white font-bold py-1.5 rounded-lg text-[11px]">Save Media</button>
+          </form>
+        `).join('');
+      }
+    };
+
+    window.saveSalesMedia = async function(e, id) {
+      e.preventDefault();
+      const f = e.target;
+      const orig = waMedia.find(m => m.id === id) || { id };
+      const media = { ...orig, url: f.url.value.trim(), active: f.active.checked };
+      const r = await fetch('/api/inbox', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + getWaPasscode(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'save_media', media })
+      });
+      if (r.ok) { showToast('Media asset updated!', 'success'); refreshCloudInbox(true); }
+      else showToast('Failed to save media.', 'error');
     };
 
     window.saveSalesCampaign = async function(e, id) {

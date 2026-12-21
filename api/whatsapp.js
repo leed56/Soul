@@ -43,6 +43,7 @@ async function readRawBody(req, limit = 1048576) {
 }
 
 function buildWhatsAppPayload(to, text, buttons, media = null) {
+  const isVideo = Boolean(media?.url && (/\.mp4(\?|$)/i.test(media.url) || media.category === 'PRODUCT_USAGE_VIDEO'))
   if (Array.isArray(buttons) && buttons.length > 0 && buttons.length <= 3) {
     const interactive = {
       type: 'button',
@@ -55,17 +56,16 @@ function buildWhatsAppPayload(to, text, buttons, media = null) {
       }
     }
     if (media?.url && /^https:\/\//i.test(media.url)) {
-      interactive.header = { type: 'image', image: { link: media.url } }
+      interactive.header = isVideo
+        ? { type: 'video', video: { link: media.url } }
+        : { type: 'image', image: { link: media.url } }
     }
     return { messaging_product: 'whatsapp', to, type: 'interactive', interactive }
   }
   if (media?.url && /^https:\/\//i.test(media.url)) {
-    return {
-      messaging_product: 'whatsapp',
-      to,
-      type: 'image',
-      image: { link: media.url, caption: text.slice(0, 1024) }
-    }
+    return isVideo
+      ? { messaging_product: 'whatsapp', to, type: 'video', video: { link: media.url, caption: text.slice(0, 1024) } }
+      : { messaging_product: 'whatsapp', to, type: 'image', image: { link: media.url, caption: text.slice(0, 1024) } }
   }
   return { messaging_product: 'whatsapp', to, type: 'text', text: { body: text } }
 }

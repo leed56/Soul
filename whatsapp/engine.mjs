@@ -2,7 +2,7 @@
 // Backend controls ALL prices, offers, stock, gifts, order math, media rules, and Meta compliance.
 // Gemini handles informal/mixed-language semantic NLU & natural phrasing via validated JSON schema.
 
-import { DEFAULT_CAMPAIGNS, DEFAULT_KNOWLEDGE, DEFAULT_MEDIA, DEFAULT_SETTINGS } from './config.mjs'
+import { DEFAULT_CAMPAIGNS, DEFAULT_KNOWLEDGE, DEFAULT_MEDIA, DEFAULT_SETTINGS, CATALOG_QUICK_ITEMS } from './config.mjs'
 import { detectLanguageProfile, pickStyle, hasForeignScript, cleanSinhala } from './language.mjs'
 import {
   classifyDeterministicIntents,
@@ -839,8 +839,15 @@ export async function processSalesTurn({
     })
   }
 
-  // 16b. Generic Greeting with NO ad referral & NO product picked -> smart clean welcome (never force Bridal Combo!)
+  // 16b. Generic Greeting with NO ad referral & NO product picked -> Brand Welcome Banner (once) + clean picker
   if (intents.includes('GREETING') && productSource !== 'ad_referral' && productSource !== 'message_keyword' && productSource !== 'button_pick') {
+    const brandMedia = selectMediaAsset({
+      productId: 'BRAND',
+      category: 'BRAND_WELCOME_IMAGE',
+      mediaLibrary,
+      sentCategories: sentMedia,
+      settings
+    })
     return respond({
       text: pickStyle(mode, {
         en: 'Hi! Welcome to AM Soul Mate 🌸\n100% Sri Lankan Herbal Beauty Care.\n\nWhich product can I help you with today?',
@@ -850,16 +857,40 @@ export async function processSalesTurn({
         tamilish: 'Vanakkam! AM Soul Mate-ku anbudan varaverkirom 🌸\n100% Sri Lankan Herbal Beauty Care.\n\nInniku entha product pathi unga-ku details venum?'
       }),
       buttons: getActionButtons(mode, 'welcome_picker'),
+      media: brandMedia,
       nextStage: 'NEW_LEAD',
       intents: ['GREETING']
     })
   }
 
-  // 16c. Ad Click, Product Button Pick, or Explicit Product Mention -> Product-Specific First Response
+  // 16c. Other Storefront Catalog Product Mention (e.g. Kumkumadi Serum, Rose Toner, Hair Oil, Papaya Soap, Foot Cream)
+  if (productSource !== 'ad_referral' && productSource !== 'button_pick' && productSource !== 'message_keyword') {
+    const catalogMatch = CATALOG_QUICK_ITEMS.find(item => item.pattern.test(body))
+    if (catalogMatch) {
+      const catMedia = settings.send_media_enabled && !sentMedia.includes(catalogMatch.category)
+        ? { id: catalogMatch.id, product_id: catalogMatch.id, category: catalogMatch.category, url: catalogMatch.url, title: catalogMatch.name, redacted_verified: true, active: true }
+        : null
+      const pTxt = fmtLkr(catalogMatch.price)
+      return respond({
+        text: pickStyle(mode, {
+          en: `🌸 ${catalogMatch.name} (${catalogMatch.size}) — ${pTxt}\n${catalogMatch.summary}\n\n🌐 View & order: ${settings.website_url}\nWould you like to order this or ask about our Bridal Combo / Pinky Cream?`,
+          si: `🌸 ${catalogMatch.name} (${catalogMatch.size}) — ${pTxt}\n${catalogMatch.summary}\n\n🌐 විස්තර සහ ඇණවුම්: ${settings.website_url}\nමෙය ඇණවුම් කිරීමට හෝ අපේ Bridal Combo / Pinky Cream ගැන දැනගැනීමට කැමතිද?`,
+          singlish: `🌸 ${catalogMatch.name} (${catalogMatch.size}) — ${pTxt}\n${catalogMatch.summary}\n\n🌐 Website: ${settings.website_url}\nMeka order karannada nathnam Bridal Combo / Pinky Cream gana danagannada?`,
+          ta: `🌸 ${catalogMatch.name} (${catalogMatch.size}) — ${pTxt}\n${catalogMatch.summary}\n\n🌐 விவரம் & ஆர்டர்: ${settings.website_url}\nஇதை ஆர்டர் செய்யலாமா அல்லது Bridal Combo / Pinky Cream பற்றி தெரிந்துகொள்ளலாமா?`,
+          tamilish: `🌸 ${catalogMatch.name} (${catalogMatch.size}) — ${pTxt}\n${catalogMatch.summary}\n\n🌐 Website: ${settings.website_url}\nIdha order pannalama illa Bridal Combo / Pinky Cream pathi details venuma?`
+        }),
+        buttons: getActionButtons(mode, 'order_only'),
+        media: catMedia,
+        nextStage: 'ENGAGED',
+        intents: ['PRODUCT_INQUIRY']
+      })
+    }
+  }
+
+  // 16d. Ad Click, Product Button Pick, or Explicit Bridal/Pinky Mention -> Product-Specific First Response WITH Matching Photo
   if (productSource === 'ad_referral' || productSource === 'button_pick' || (intents.includes('PRODUCT_INQUIRY') && productSource === 'message_keyword')) {
-    const headerMedia = campaign.product_id === 'PINKY_CREAM'
-      ? selectMediaAsset({ productId: 'PINKY_CREAM', category: 'PINKY_ACTUAL_PRODUCT_PHOTO', mediaLibrary, sentCategories: sentMedia, settings })
-      : null
+    const mediaCat = campaign.product_id === 'PINKY_CREAM' ? 'PINKY_ACTUAL_PRODUCT_PHOTO' : 'BRIDAL_ACTUAL_PRODUCT_PHOTO'
+    const headerMedia = selectMediaAsset({ productId: campaign.product_id, category: mediaCat, mediaLibrary, sentCategories: sentMedia, settings })
     return respond({
       text: buildFirstOfferText(campaign, mode),
       buttons: getActionButtons(mode, 'offer'),
