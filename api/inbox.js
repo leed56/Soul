@@ -581,6 +581,59 @@ export default async function handler(req, res) {
         return res.status(200).json({ ok: true, sent, skippedOptOut, skippedWindow, failed, errors })
       }
 
+      if (action === 'update_wa_profile') {
+        const appId = env.WA_APP_ID || '904751525268288'
+        if (!env.WA_PHONE_ID || !env.WA_TOKEN) return res.status(500).json({ error: 'WA_PHONE_ID or WA_TOKEN not configured' })
+        const logoUrl = String(body.logoUrl || 'https://www.amsoulmate.com/logo.png').trim()
+
+        // 1. Upload logo via Meta Resumable Upload API to get profile_picture_handle
+        let handle = null
+        try {
+          const imgResp = await fetch(logoUrl, { signal: AbortSignal.timeout(10000) })
+          if (imgResp.ok) {
+            const bytes = Buffer.from(await imgResp.arrayBuffer())
+            const mime = imgResp.headers.get('content-type') || 'image/png'
+            const initResp = await fetch(`https://graph.facebook.com/v22.0/${appId}/uploads?file_length=${bytes.length}&file_type=${encodeURIComponent(mime)}`, {
+              method: 'POST',
+              headers: { Authorization: `Bearer ${env.WA_TOKEN}` },
+              signal: AbortSignal.timeout(10000)
+            })
+            const init = await initResp.json().catch(() => ({}))
+            if (init.id) {
+              const upResp = await fetch(`https://graph.facebook.com/v22.0/${init.id}`, {
+                method: 'POST',
+                headers: { Authorization: `OAuth ${env.WA_TOKEN}`, file_offset: '0', 'Content-Type': 'application/octet-stream' },
+                body: bytes,
+                signal: AbortSignal.timeout(15000)
+              })
+              const up = await upResp.json().catch(() => ({}))
+              if (up.h) handle = up.h
+            }
+          }
+        } catch {}
+
+        // 2. Update WhatsApp Business Profile
+        const profilePayload = {
+          messaging_product: 'whatsapp',
+          about: String(body.about || '100% Sri Lankan Herbal Beauty Care • Official Store').slice(0, 139),
+          description: String(body.description || 'AM Soul Mate (Pvt) Ltd — 100% Sri Lankan Herbal Beauty Care. Official WhatsApp Store • Free Islandwide Cash on Delivery.').slice(0, 512),
+          address: String(body.address || 'Addalachenai, Sri Lanka').slice(0, 256),
+          email: String(body.email || 'amsoulmatesoap@gmail.com').slice(0, 128),
+          websites: ['https://amsoulmate.com'],
+          vertical: 'BEAUTY',
+          ...(handle ? { profile_picture_handle: handle } : {})
+        }
+        const resp = await fetch(`https://graph.facebook.com/v22.0/${env.WA_PHONE_ID}/whatsapp_business_profile`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${env.WA_TOKEN}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify(profilePayload),
+          signal: AbortSignal.timeout(10000)
+        })
+        const data = await resp.json().catch(() => ({}))
+        if (!resp.ok) return res.status(502).json({ error: data?.error?.message || `Meta HTTP ${resp.status}`, data })
+        return res.status(200).json({ ok: true, logoUploaded: Boolean(handle), data })
+      }
+
       if (action === 'list_templates') {
         const wabaId = env.WA_WABA_ID || '1218000497562210'
         if (!env.WA_TOKEN) return res.status(500).json({ error: 'WA_TOKEN not configured' })
