@@ -484,8 +484,18 @@
                 <option value="">📷 Send Saved Media...</option>
               </select>
             </div>
+            <div id="waAttachPreviewBar" class="hidden px-3 py-2 bg-emerald-50 border-t border-emerald-200 flex items-center justify-between gap-2.5 text-xs">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <img id="waAttachPreviewImg" src="" alt="" class="hidden w-11 h-11 rounded-lg object-cover border border-emerald-300 bg-white shrink-0">
+                <div class="min-w-0">
+                  <div id="waAttachPreviewName" class="font-bold text-brand-dark truncate"></div>
+                  <div id="waAttachPreviewMeta" class="text-[10px] text-emerald-800">Ready to send — add an optional caption below and click Send</div>
+                </div>
+              </div>
+              <button type="button" onclick="clearPendingAttachment()" title="Cancel attachment" class="shrink-0 w-7 h-7 rounded-lg bg-white border border-gray-300 hover:bg-red-50 hover:text-red-600 font-bold text-xs flex items-center justify-center">✕</button>
+            </div>
             <form onsubmit="sendStaffReply(event)" class="p-2.5 sm:p-3 bg-white border-t border-gray-100 flex items-center gap-2">
-              <input type="file" id="waAttachInput" accept="image/jpeg,image/png,image/webp,video/mp4,application/pdf" class="hidden" onchange="sendStaffAttachment(event)">
+              <input type="file" id="waAttachInput" accept="image/jpeg,image/png,image/webp,video/mp4,application/pdf" class="hidden" onchange="stageStaffAttachment(event)">
               <button type="button" id="waAttachBtn" disabled onclick="document.getElementById('waAttachInput').click()" title="Attach photo, video, or PDF (max 4 MB)" class="shrink-0 w-9 h-9 rounded-xl border border-gray-300 bg-gray-50 hover:bg-gray-100 text-gray-700 flex items-center justify-center transition disabled:opacity-40">📎</button>
               <input type="text" id="waReplyInput" disabled placeholder="Type a WhatsApp reply or caption..." class="flex-1 min-w-0 px-3 sm:px-4 py-2.5 text-sm sm:text-xs rounded-xl border border-gray-300 bg-gray-50 focus:outline-none focus:border-brand-gold disabled:opacity-50">
               <button type="submit" id="waReplySendBtn" disabled class="shrink-0 bg-[#25D366] hover:bg-[#1ebe5a] text-white font-bold text-xs px-4 sm:px-5 py-2.5 rounded-xl transition disabled:opacity-40">Send</button>
@@ -1332,6 +1342,7 @@
     let waAnalytics = {};
     let waDebugLogs = [];
     let waSelectedPhone = null;
+    let waPendingAttachment = null;
     let waPollTimer = null;
 
     function getWaPasscode() {
@@ -1550,18 +1561,21 @@
       });
     }
 
-    window.sendStaffAttachment = async function(e) {
+    window.clearPendingAttachment = function() {
+      waPendingAttachment = null;
+      const bar = document.getElementById('waAttachPreviewBar');
+      const img = document.getElementById('waAttachPreviewImg');
+      if (bar) bar.classList.add('hidden');
+      if (img) { img.src = ''; img.classList.add('hidden'); }
+    };
+
+    window.stageStaffAttachment = async function(e) {
       const file = e.target.files?.[0];
       e.target.value = '';
       if (!file || !waSelectedPhone) return;
       if (file.size > 4 * 1024 * 1024) {
         return showToast('File is larger than 4 MB. Please pick a smaller photo/video/PDF.', 'error');
       }
-      const caption = document.getElementById('waReplyInput')?.value.trim() || '';
-      const staffName = document.getElementById('waStaffName')?.value.trim() || 'Team';
-      const btn = document.getElementById('waAttachBtn');
-      if (btn) btn.disabled = true;
-      showToast(`Uploading ${file.name}...`, 'info');
       try {
         const base64 = await new Promise((resolve, reject) => {
           const fr = new FileReader();
@@ -1569,85 +1583,108 @@
           fr.onerror = reject;
           fr.readAsDataURL(file);
         });
-        const r = await fetch('/api/inbox', {
-          method: 'POST',
-          headers: { Authorization: 'Bearer ' + getWaPasscode(), 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            action: 'reply_media',
-            phone: waSelectedPhone,
-            base64,
-            mimeType: file.type || 'application/octet-stream',
-            fileName: file.name,
-            caption,
-            staffName
-          })
-        });
-        const data = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(data.error || 'Attachment failed');
-        if (caption) document.getElementById('waReplyInput').value = '';
-        showToast('Attachment sent on WhatsApp!', 'success');
-        await refreshCloudInbox(true);
+        waPendingAttachment = {
+          kind: 'upload',
+          base64,
+          mimeType: file.type || 'application/octet-stream',
+          fileName: file.name,
+          sizeKb: (file.size / 1024).toFixed(0)
+        };
+        const bar = document.getElementById('waAttachPreviewBar');
+        const img = document.getElementById('waAttachPreviewImg');
+        document.getElementById('waAttachPreviewName').textContent = `📎 ${file.name} (${waPendingAttachment.sizeKb} KB)`;
+        document.getElementById('waAttachPreviewMeta').textContent = 'Add an optional caption below, then press Send (or ✕ to cancel)';
+        if (file.type?.startsWith('image/')) {
+          img.src = base64;
+          img.classList.remove('hidden');
+        } else {
+          img.classList.add('hidden');
+        }
+        bar.classList.remove('hidden');
+        document.getElementById('waReplyInput')?.focus();
       } catch (err) {
-        showToast(err.message, 'error');
-      } finally {
-        if (btn) btn.disabled = false;
+        showToast('Could not read selected file.', 'error');
       }
     };
 
-    window.sendSavedMediaReply = async function(sel) {
+    window.sendSavedMediaReply = function(sel) {
       const id = sel.value;
       sel.value = '';
       if (!id || !waSelectedPhone) return;
       const item = (waMedia || []).find(m => m.id === id);
       if (!item?.url) return;
-      const caption = document.getElementById('waReplyInput')?.value.trim() || item.caption_en || '';
-      const staffName = document.getElementById('waStaffName')?.value.trim() || 'Team';
-      try {
-        const r = await fetch('/api/inbox', {
-          method: 'POST',
-          headers: { Authorization: 'Bearer ' + getWaPasscode(), 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            action: 'reply_media',
-            phone: waSelectedPhone,
-            mediaUrl: item.url,
-            mediaCategory: item.category,
-            caption,
-            staffName
-          })
-        });
-        const data = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(data.error || 'Failed to send media');
-        if (document.getElementById('waReplyInput')?.value.trim()) document.getElementById('waReplyInput').value = '';
-        showToast(`Sent "${item.title || item.category}"!`, 'success');
-        await refreshCloudInbox(true);
-      } catch (err) {
-        showToast(err.message, 'error');
+      waPendingAttachment = {
+        kind: 'saved',
+        mediaUrl: item.url,
+        mediaCategory: item.category,
+        title: item.title || item.category
+      };
+      const bar = document.getElementById('waAttachPreviewBar');
+      const img = document.getElementById('waAttachPreviewImg');
+      document.getElementById('waAttachPreviewName').textContent = `📷 ${waPendingAttachment.title}`;
+      document.getElementById('waAttachPreviewMeta').textContent = 'Ready to send — edit caption below and press Send (or ✕ to cancel)';
+      if (!/\.mp4(\?|$)/i.test(item.url)) {
+        img.src = item.url;
+        img.classList.remove('hidden');
+      } else {
+        img.classList.add('hidden');
       }
+      bar.classList.remove('hidden');
+      const inp = document.getElementById('waReplyInput');
+      if (inp && !inp.value.trim() && item.caption_en) inp.value = item.caption_en;
+      inp?.focus();
     };
 
     window.sendStaffReply = async function(e) {
       e.preventDefault();
       if (!waSelectedPhone) return;
       const input = document.getElementById('waReplyInput');
+      const sendBtn = document.getElementById('waReplySendBtn');
       const text = input.value.trim();
-      if (!text) return;
+      if (!text && !waPendingAttachment) return;
       const staffName = document.getElementById('waStaffName').value.trim() || 'Team';
       input.disabled = true;
+      if (sendBtn) sendBtn.disabled = true;
       try {
+        let payload;
+        if (waPendingAttachment) {
+          payload = waPendingAttachment.kind === 'upload'
+            ? {
+                action: 'reply_media',
+                phone: waSelectedPhone,
+                base64: waPendingAttachment.base64,
+                mimeType: waPendingAttachment.mimeType,
+                fileName: waPendingAttachment.fileName,
+                caption: text,
+                staffName
+              }
+            : {
+                action: 'reply_media',
+                phone: waSelectedPhone,
+                mediaUrl: waPendingAttachment.mediaUrl,
+                mediaCategory: waPendingAttachment.mediaCategory,
+                caption: text,
+                staffName
+              };
+        } else {
+          payload = { action: 'reply', phone: waSelectedPhone, text, staffName };
+        }
         const r = await fetch('/api/inbox', {
           method: 'POST',
           headers: { Authorization: 'Bearer ' + getWaPasscode(), 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'reply', phone: waSelectedPhone, text, staffName })
+          body: JSON.stringify(payload)
         });
-        const data = await r.json();
+        const data = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(data.error || 'Failed to send');
         input.value = '';
-        showToast('WhatsApp reply sent!', 'success');
+        clearPendingAttachment();
+        showToast(payload.action === 'reply_media' ? 'Attachment sent on WhatsApp!' : 'WhatsApp reply sent!', 'success');
         await refreshCloudInbox(true);
       } catch (err) {
         showToast(err.message, 'error');
       } finally {
         input.disabled = false;
+        if (sendBtn) sendBtn.disabled = false;
         input.focus();
       }
     };
