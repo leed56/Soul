@@ -50,35 +50,35 @@ export function detectLanguageProfile(text, prevProfile = {}, explicitChoice = n
     }
   }
 
-  const prevExplicit = prevProfile?.explicit_language_preference || prevProfile?.preferred_language || null
-  const prevLang = prevExplicit || prevProfile?.detected_language || prevProfile?.lang || null
+  const prevExplicit = prevProfile?.explicit_language_preference || null
+  const prevLang = prevExplicit || prevProfile?.preferred_language || prevProfile?.detected_language || prevProfile?.lang || null
   const prevScript = prevProfile?.preferred_script || null
 
-  // 2. Native Unicode scripts (highest confidence — overrides non-explicit previous language!)
+  // 2. Native Unicode scripts (highest confidence — ALWAYS adapts to the customer's latest message!)
   if (/[\u0d80-\u0dff]/u.test(raw)) {
     return {
       detected_language: 'si',
-      preferred_language: prevExplicit || 'si',
-      explicit_language_preference: prevExplicit,
+      preferred_language: 'si',
+      explicit_language_preference: null,
       preferred_script: 'sinhala',
       language_confidence: 0.99,
       communication_style: 'local_sinhala',
-      response_mode: prevExplicit === 'ta' ? 'ta' : prevExplicit === 'en' ? 'en' : 'si'
+      response_mode: 'si'
     }
   }
   if (/[\u0b80-\u0bff]/u.test(raw)) {
     return {
       detected_language: 'ta',
-      preferred_language: prevExplicit || 'ta',
-      explicit_language_preference: prevExplicit,
+      preferred_language: 'ta',
+      explicit_language_preference: null,
       preferred_script: 'tamil',
       language_confidence: 0.99,
       communication_style: 'local_tamil',
-      response_mode: prevExplicit === 'si' ? 'si' : prevExplicit === 'en' ? 'en' : 'ta'
+      response_mode: 'ta'
     }
   }
 
-  // 3. Sri Lankan Singlish & Tamilish detection (checked BEFORE English!)
+  // 3. Sri Lankan Singlish & Tamilish detection (checked BEFORE English — adapts immediately to latest message!)
   const hasSinglish = SINGLISH_RE.test(raw)
   const hasTamilish = TAMILISH_RE.test(raw)
 
@@ -86,31 +86,23 @@ export function detectLanguageProfile(text, prevProfile = {}, explicitChoice = n
   if (hasSinglish && !hasTamilish) {
     return {
       detected_language: 'si',
-      preferred_language: prevExplicit || 'si',
-      explicit_language_preference: prevExplicit,
+      preferred_language: 'si',
+      explicit_language_preference: null,
       preferred_script: 'singlish',
       language_confidence: 0.94,
       communication_style: 'singlish',
-      response_mode: prevExplicit === 'en'
-        ? 'en'
-        : prevExplicit === 'ta'
-          ? 'ta'
-          : (prevScript === 'sinhala' ? 'si' : 'singlish')
+      response_mode: prevScript === 'sinhala' ? 'si' : 'singlish'
     }
   }
   if (hasTamilish && !hasSinglish) {
     return {
       detected_language: 'ta',
-      preferred_language: prevExplicit || 'ta',
-      explicit_language_preference: prevExplicit,
+      preferred_language: 'ta',
+      explicit_language_preference: null,
       preferred_script: 'tamilish',
       language_confidence: 0.94,
       communication_style: 'tamilish',
-      response_mode: prevExplicit === 'en'
-        ? 'en'
-        : prevExplicit === 'si'
-          ? 'si'
-          : (prevScript === 'tamil' ? 'ta' : 'tamilish')
+      response_mode: prevScript === 'tamil' ? 'ta' : 'tamilish'
     }
   }
   if (hasSinglish && hasTamilish) {
