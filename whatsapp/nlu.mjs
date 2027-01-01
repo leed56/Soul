@@ -390,8 +390,10 @@ export async function callGeminiStructured({
   ].filter(Boolean).join('\n')
 
   const models = [
-    { name: process.env.GEMINI_MODEL || 'gemini-2.5-flash', thinkingOff: true },
-    { name: 'gemini-2.0-flash', thinkingOff: false }
+    ...(process.env.GEMINI_MODEL ? [{ name: process.env.GEMINI_MODEL, thinkingOff: false }] : []),
+    { name: 'gemini-3.5-flash-lite', thinkingOff: false },
+    { name: 'gemini-3.8-flash', thinkingOff: false },
+    { name: 'gemini-2.5-flash', thinkingOff: true }
   ]
 
   const errs = []
@@ -430,7 +432,7 @@ export async function callGeminiStructured({
       }
       const parsed = JSON.parse(rawText.replace(/^```json\s*|\s*```$/g, ''))
       const validated = validateGeminiOutput(parsed)
-      if (validated) return validated
+      if (validated) return { ...validated, modelUsed: model }
       errs.push(`${model}:schema_rejected`)
     } catch (err) {
       errs.push(`${model}:${err?.name || 'error'}`)

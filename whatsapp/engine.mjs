@@ -346,7 +346,10 @@ const CATALOG_STOPWORDS = new Set([
   'how', 'much', 'what', 'about', 'tell', 'send', 'give', 'please', 'pls', 'details', 'info', 'photo',
   'order', 'buy', 'can', 'you', 'soul', 'mate', 'herbal', 'natural', 'beauty', 'care', 'skin', 'face',
   'cream', 'soap', 'pack', 'combo', 'eka', 'ekak', 'kiyada', 'kyda', 'monada', 'thiyenawada', 'iruka',
-  'enna', 'venum', 'ona', 'ganna', 'meka', 'ithu', 'product', 'products', 'items', 'item'
+  'enna', 'venum', 'ona', 'ganna', 'meka', 'ithu', 'product', 'products', 'items', 'item',
+  'oily', 'dry', 'sensitive', 'acne', 'pimple', 'pimples', 'dark', 'spot', 'spots', 'glow', 'fair',
+  'white', 'whitening', 'good', 'safe', 'best', 'use', 'apply', 'set', 'romba', 'irukku', 'thiyenne',
+  'aaguma', 'enoda', 'mage', 'muna', 'tikak', 'wela', 'kaloth', 'hondada', 'hodaida', 'sister', 'wedding'
 ])
 
 // Fuzzy search across ALL 22 live website products in products.js (handles typos like "papya", "papaya jony", "kumkumdi", "charcol")
@@ -1254,7 +1257,13 @@ export async function processSalesTurn({
 
   // 16c. Other Storefront Catalog Product Mention — Fuzzy search across ALL 22 real website products!
   // Handles exact names AND typos like "papaya", "papya", "papaya jony", "kumkumdi", "charcol", "under eye", "body lotion"
-  if (productSource !== 'ad_referral' && productSource !== 'button_pick' && productSource !== 'message_keyword') {
+  // Skip fuzzy catalog hijack when customer is asking a skin-suitability question about an already-selected product!
+  if (
+    productSource !== 'ad_referral' &&
+    productSource !== 'button_pick' &&
+    productSource !== 'message_keyword' &&
+    !(hasSelectedProduct && intents.includes('PRODUCT_SUITABILITY'))
+  ) {
     const quickMatch = CATALOG_QUICK_ITEMS.find(item => item.pattern.test(body))
     const fuzzyProd = !quickMatch ? findCatalogProduct(body, catalogProducts) : null
     const matchedItem = quickMatch
@@ -1349,7 +1358,7 @@ export async function processSalesTurn({
         intents: aiOut.intents,
         aiUsed: true,
         responseSource: 'GEMINI',
-        geminiModel: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
+        geminiModel: aiOut.modelUsed || process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
         scheduleFollowups: true
       })
     }
