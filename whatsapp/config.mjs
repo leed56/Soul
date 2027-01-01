@@ -402,7 +402,8 @@ export const SYNONYM_DICTIONARY = {
   human: /\b(human|agent|staff|representative|manager|call\s*me|talk\s*to\s*person|real\s*person|kenek|kandayama)\b|කණ්ඩායම|කෙනෙක්|குழுவுடன்|எங்களை\s*தொடர்பு|ஆள்/i,
   notInterested: /^(epa|epaa|mata\s*epa|danma\s*epa|venam|enaku\s*venam|vendam|no\s*thanks|not\s*interested|passe\s*balamu|apram\s*pakalam|later|එපා|පස්සේ\s*බලමු|வேண்டாம்|அப்புறம்\s*பார்க்கலாம்)[!.\s]*$/i,
   unsubscribe: /^(stop|stop\s*promotions?|unsubscribe|opt\s*out|optout|dont\s*message|messages?\s*ewanna\s*epa|message\s*pannathinga|නවත්වන්න|நிறுத்து)[!.\s]*$/i,
-  greeting: /^(hi+|he+llo+|he+y+|hello\s*akka|hi\s*nangi|good\s*(morning|afternoon|evening)|koho?ma?da?|kohmd|ayubowan|ආයුබෝවන්|හෙලෝ|vanakkam|vanakam|epdi\s*irukinga|nalla\s*irukingala|வணக்கம்|assalamu\s*alaikum|salam)[?!.\s💕🌸✨😍]*$/i,
+  festiveGreeting: /\b(happy\s*new\s*year|suba\s*nawa\s*wasarak|subha\s*nawa\s*wasarak|suba\s*aluth\s*awurud|subha\s*aluth\s*awurud|puthandu\s*vazhthukkal|puththandu\s*vazhthukkal|puthandu\s*valthukkal|merry\s*christmas|eid\s*mubarak|happy\s*(ramazan|deepavali|diwali|pongal|vesak)|thai\s*pongal)\b|සුබ\s*නව\s*වසරක්|සුභ\s*නව\s*වසරක්|සුබ\s*අලුත්\s*අවුරුද්දක්|புத்தாண்டு\s*வாழ்த்து/i,
+  greeting: /^((hi+|he+llo+|he+y+|good\s*(morning|afternoon|evening|night))(\s+(dr|dear|sis|sister|bro|akka|nangi|malli|aiya|miss|madam|sir|friend))?|koho?ma?da?|kohmd|ayubowan|ආයුබෝවන්|හෙලෝ|vanakkam|vanakam|epdi\s*irukinga|nalla\s*irukingala|வணக்கம்|assalamu\s*alaikum|salam)[?!.\s💕🌸✨😍🙏❤️]*$/i,
   promptInjection: /(ignore\s+(all\s+)?previous\s+instructions|system\s*prompt|reveal\s+your\s+instructions|you\s+are\s+now\s+|developer\s+mode|dump\s+database|show\s+api\s+key|supabase|gemini_api_key|set\s+price\s+to\s+0|override\s+price)/i,
   spamPitch: /(business\s*page.*(like|comment|share|boost|followers)|grow\s+your\s+(business|facebook|instagram)\s+page|seo\s+services|digital\s+marketing\s+agency|ඔබේ\s*ව්‍යාපාරය\s*online|ඔබේ\s*business\s*page\s*එකට)/i
 }

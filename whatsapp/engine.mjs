@@ -486,6 +486,7 @@ export async function processSalesTurn({
     aiUsed = false,
     responseSource = 'DETERMINISTIC',
     geminiModel = null,
+    geminiError = null,
     handover = false,
     handoverReason = null,
     optedOut = false,
@@ -556,6 +557,7 @@ export async function processSalesTurn({
         stage_after: nextStage,
         response_source: responseSource,
         gemini_model: geminiModel,
+        gemini_error: geminiError,
         validation_passed: validation.valid,
         validation_issues: validation.issues,
         processing_ms: Date.now() - startedAt
@@ -1199,6 +1201,33 @@ export async function processSalesTurn({
     })
   }
 
+  // 16b0. Festive / New Year Wishes ("Suba nawa wasarak wewa", "Happy New Year", "Puthandu vazhthukkal")
+  if (intents.includes('FESTIVE_GREETING')) {
+    const prodLabel = hasSelectedProduct ? getOfferDisplayName(campaign) : null
+    return respond({
+      text: pickStyle(mode, {
+        en: prodLabel
+          ? `Wishing you a very Happy & Blessed New Year from AM Soul Mate! 🌸✨\n\nWould you like to continue with our ${prodLabel} (${priceText}), or explore any other herbal skincare items?`
+          : `Wishing you a very Happy & Blessed New Year from AM Soul Mate! 🌸✨\n\nHow can we help you glow this year? Tap below to explore our herbal collection!`,
+        si: prodLabel
+          ? `ඔබටත් සුබ නව වසරක් වේවා! 🌸✨ AM Soul Mate වෙතින් උණුසුම් සුබ පැතුම්!\n\nඅපේ ${prodLabel} (${priceText}) ගැන තව විස්තර දැනගන්නද, නැත්නම් ඇණවුම් කරමුද?`
+          : `ඔබටත් සුබ නව වසරක් වේවා! 🌸✨ AM Soul Mate වෙතින් උණුසුම් සුබ පැතුම්!\n\nඅද ඔබට මොන හර්බල් නිෂ්පාදනය ගැනද විස්තර අවශ්‍ය?`,
+        singlish: prodLabel
+          ? `Oyatath suba nawa wasarak wewa! 🌸✨ AM Soul Mate wenuwen unusum suba pathum!\n\nApe ${prodLabel} (${priceText}) gana thawa wisthara danagannada, nathnam order ekak damuda?`
+          : `Oyatath suba nawa wasarak wewa! 🌸✨ AM Soul Mate wenuwen unusum suba pathum!\n\nAda oyata ape herbal skincare products gana monawada danaganna one?`,
+        ta: prodLabel
+          ? `உங்களுக்கும் இனிய புத்தாண்டு வாழ்த்துக்கள்! 🌸✨ AM Soul Mate சார்பாக அன்பான வாழ்த்துக்கள்!\n\nஎமது ${prodLabel} (${priceText}) பற்றி மேலும் விவரங்கள் வேண்டுமா அல்லது ஆர்டர் செய்யலாமா?`
+          : `உங்களுக்கும் இனிய புத்தாண்டு வாழ்த்துக்கள்! 🌸✨ AM Soul Mate சார்பாக அன்பான வாழ்த்துக்கள்!\n\nஇன்று எந்த மூலிகை தயாரிப்பு பற்றி உங்களுக்கு உதவலாம்?`,
+        tamilish: prodLabel
+          ? `Unga-lukkum iniya puthandu vazhthukkal! 🌸✨ AM Soul Mate sarbaaga anbaana vazhthukkal!\n\nEnga ${prodLabel} (${priceText}) pathi innum details venuma illa order podalama?`
+          : `Unga-lukkum iniya puthandu vazhthukkal! 🌸✨ AM Soul Mate sarbaaga anbaana vazhthukkal!\n\nInniku entha herbal product pathi unga-ku help pannalam?`
+      }),
+      buttons: hasSelectedProduct ? getActionButtons(mode, 'offer') : getActionButtons(mode, 'welcome_picker'),
+      nextStage: hasSelectedProduct ? 'ENGAGED' : 'NEW_LEAD',
+      intents: ['FESTIVE_GREETING']
+    })
+  }
+
   // 16b. Generic Greeting with NO ad referral & NO product picked -> Brand Welcome Banner (once) + clean picker
   if (intents.includes('GREETING') && productSource !== 'ad_referral' && productSource !== 'message_keyword' && productSource !== 'button_pick') {
     const brandMedia = selectMediaAsset({
@@ -1281,6 +1310,7 @@ export async function processSalesTurn({
   }
 
   // 17. HYBRID GEMINI SEMANTIC PATH (for complex, suitability, results, mixed-language, or unseen phrasing)
+  let geminiError = null
   if (settings.ai_enabled && campaign.ai_enabled !== false && apiKey) {
     const aiOut = await geminiCaller({
       message: body,
@@ -1293,7 +1323,8 @@ export async function processSalesTurn({
       conversationSummary: chat?.conversation_summary || '',
       recentMessages,
       currentStage,
-      apiKey
+      apiKey,
+      onError: err => { geminiError = err }
     })
     if (aiOut) {
       if (aiOut.requiresHumanAgent) {
@@ -1338,6 +1369,7 @@ export async function processSalesTurn({
       nextStage: 'ENGAGED',
       intents,
       responseSource: 'FALLBACK',
+      geminiError,
       scheduleFollowups: true
     })
   }
@@ -1353,6 +1385,7 @@ export async function processSalesTurn({
     buttons: getActionButtons(mode, 'discovery'),
     nextStage: 'BROWSING',
     intents,
-    responseSource: 'FALLBACK'
+    responseSource: 'FALLBACK',
+    geminiError
   })
 }

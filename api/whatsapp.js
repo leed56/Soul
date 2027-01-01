@@ -176,7 +176,35 @@ async function processMessage(m, echo, contactName, env) {
   })
 
   // Persist updated conversation state, language profile, attribution, and draft order
-  await upsertChat({ ...baseChat, ...plan.chatPatch }, env)
+  // Concurrency guard: re-read latest chat row so parallel webhooks (e.g. Ad Click + "Hi dr" 1s later)
+  // NEVER overwrite a freshly detected SI/TA language or active product with a low-confidence English fallback!
+  const freshChat = (await getChat(phone, env)) || baseChat
+  const mergedPatch = { ...plan.chatPatch }
+  const isDiscoverySwitch = Array.isArray(plan.intents) && plan.intents.some(i =>
+    ['GENERAL_PRODUCT_DISCOVERY', 'OTHER_PRODUCTS_INQUIRY', 'NEW_PRODUCTS_INQUIRY'].includes(i)
+  )
+  if (freshChat.active_product_id && !mergedPatch.active_product_id && !isDiscoverySwitch) {
+    mergedPatch.active_product_id = freshChat.active_product_id
+    mergedPatch.active_campaign_id = freshChat.active_campaign_id
+    mergedPatch.origin_campaign_id = freshChat.origin_campaign_id || mergedPatch.origin_campaign_id
+    mergedPatch.origin_ad_id = freshChat.origin_ad_id || mergedPatch.origin_ad_id
+  }
+  if (
+    freshChat.lang && freshChat.lang !== 'en' &&
+    mergedPatch.detected_language === 'en' &&
+    Number(mergedPatch.language_confidence || 0) < 0.65 &&
+    !mergedPatch.explicit_language_preference
+  ) {
+    mergedPatch.lang = freshChat.lang
+    mergedPatch.detected_language = freshChat.detected_language || freshChat.lang
+    mergedPatch.preferred_language = freshChat.preferred_language || freshChat.lang
+    mergedPatch.preferred_script = freshChat.preferred_script
+    mergedPatch.communication_style = freshChat.communication_style
+  }
+  if (freshChat.ai_paused && !mergedPatch.ai_paused) {
+    mergedPatch.ai_paused = true
+  }
+  await upsertChat({ ...freshChat, ...mergedPatch }, env)
 
   // Record lead / analytics & structured AI debug trace (redacted, zero secrets!)
   await recordEvent({

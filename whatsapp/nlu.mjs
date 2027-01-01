@@ -6,7 +6,7 @@ import { SYNONYM_DICTIONARY } from './config.mjs'
 import { hasForeignScript, cleanSinhala } from './language.mjs'
 
 export const ALLOWED_INTENTS = new Set([
-  'GREETING', 'LANGUAGE_SELECTION',
+  'GREETING', 'FESTIVE_GREETING', 'LANGUAGE_SELECTION',
   'GENERAL_PRODUCT_DISCOVERY', 'NEW_PRODUCTS_INQUIRY', 'OTHER_PRODUCTS_INQUIRY',
   'POPULAR_PRODUCTS_INQUIRY', 'PRODUCT_SEARCH', 'PRODUCT_INQUIRY',
   'PRICE_INQUIRY', 'PRODUCT_PRICE', 'PRODUCT_DETAILS', 'PRODUCT_CONTENTS',
@@ -217,6 +217,11 @@ export function classifyDeterministicIntents(text, btnId = '', currentStage = ''
     return ['PROVIDE_CUSTOMER_DETAILS']
   }
 
+  // Festive / New Year wishes (e.g. "Suba nawa wasarak wewa", "Happy New Year", "Puthandu vazhthukkal")
+  if (intents.length === 0 && SYNONYM_DICTIONARY.festiveGreeting.test(raw)) {
+    return ['FESTIVE_GREETING']
+  }
+
   // Pure greeting
   if (intents.length === 0 && SYNONYM_DICTIONARY.greeting.test(raw)) {
     return ['GREETING']
@@ -316,9 +321,13 @@ export async function callGeminiStructured({
   conversationSummary,
   recentMessages = [],
   currentStage,
-  apiKey = process.env.GEMINI_API_KEY
+  apiKey = process.env.GEMINI_API_KEY,
+  onError = null
 }) {
-  if (!apiKey) return null
+  if (!apiKey) {
+    if (onError) onError('missing_api_key')
+    return null
+  }
 
   const styleGuide = langProfile.response_mode === 'singlish'
     ? 'Respond in warm, natural Sri Lankan Singlish (Sinhala typed in English letters, e.g. "Ow dear 😊 Bridal Combo eka Rs. 9,799i. Islandwide delivery FREE.").'
@@ -406,14 +415,22 @@ export async function callGeminiStructured({
           signal: AbortSignal.timeout(9000)
         }
       )
-      if (!resp.ok) continue
+      if (!resp.ok) {
+        if (onError) onError(`${model}:http_${resp.status}`)
+        continue
+      }
       const data = await resp.json()
       const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim()
-      if (!rawText) continue
+      if (!rawText) {
+        if (onError) onError(`${model}:empty_text`)
+        continue
+      }
       const parsed = JSON.parse(rawText.replace(/^```json\s*|\s*```$/g, ''))
       const validated = validateGeminiOutput(parsed)
       if (validated) return validated
-    } catch {
+      if (onError) onError(`${model}:schema_rejected`)
+    } catch (err) {
+      if (onError) onError(`${model}:${err?.name || 'error'}`)
       // Fall through to next model or deterministic fallback
     }
   }
