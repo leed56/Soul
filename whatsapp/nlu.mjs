@@ -394,6 +394,7 @@ export async function callGeminiStructured({
     { name: 'gemini-2.0-flash', thinkingOff: false }
   ]
 
+  const errs = []
   for (const { name: model, thinkingOff } of models) {
     try {
       const generationConfig = {
@@ -416,23 +417,26 @@ export async function callGeminiStructured({
         }
       )
       if (!resp.ok) {
-        if (onError) onError(`${model}:http_${resp.status}`)
+        const errBody = await resp.json().catch(() => ({}))
+        const msg = String(errBody?.error?.message || '').replace(/AIza[0-9A-Za-z_-]+/g, '[REDACTED]').slice(0, 140)
+        errs.push(`${model}:http_${resp.status}:${msg}`)
         continue
       }
       const data = await resp.json()
       const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim()
       if (!rawText) {
-        if (onError) onError(`${model}:empty_text`)
+        errs.push(`${model}:empty_text`)
         continue
       }
       const parsed = JSON.parse(rawText.replace(/^```json\s*|\s*```$/g, ''))
       const validated = validateGeminiOutput(parsed)
       if (validated) return validated
-      if (onError) onError(`${model}:schema_rejected`)
+      errs.push(`${model}:schema_rejected`)
     } catch (err) {
-      if (onError) onError(`${model}:${err?.name || 'error'}`)
+      errs.push(`${model}:${err?.name || 'error'}`)
       // Fall through to next model or deterministic fallback
     }
   }
+  if (onError && errs.length) onError(errs.join(' | '))
   return null
 }
